@@ -1,62 +1,88 @@
-import { AlertTriangle, PhoneCall, X } from 'lucide-react';
+import { AlertTriangle, MessageCircle, X } from 'lucide-react';
 
 export default function AlertModal({ alertData, config, onClose }) {
   if (!alertData) return null;
 
   const { record, evaluation } = alertData;
+  const quien = record.usuario || 'Mamá';
+  const motivoTexto = record.motivoAlerta
+    ? ` Posible motivo: ${record.motivoAlerta}.`
+    : '';
 
-  const handleWhatsAppAlert = () => {
-    const msg =
-      `⚠️ *Aviso de Tensión Mamá*\n` +
-      `Acabo de medir mi tensión y salió en *${record.sistolica}/${record.diastolica} mmHg* (${evaluation.label}).\n` +
-      `Hora: ${record.hora} (${record.jornada})\n` +
-      `Me siento: ${record.animo}`;
+  const textoWhatsApp = encodeURIComponent(
+    `Hola Daniel, soy ${quien}. Me acabo de tomar la tensión y salió alta: ${record.sistolica}/${record.diastolica} mmHg (${evaluation.label}). Me siento: ${record.animo}.${motivoTexto}`
+  );
 
-    const phone = config.whatsapp ? config.whatsapp.replace(/\D/g, '') : '';
-    const url = phone
-      ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
-      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank');
-  };
+  const phone = (config?.whatsapp || '').replace(/\D/g, '');
+  const waUrl = phone
+    ? `https://wa.me/${phone}?text=${textoWhatsApp}`
+    : `https://wa.me/?text=${textoWhatsApp}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-rose-500 space-y-4">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3 text-rose-700">
-            <AlertTriangle className="w-9 h-9 shrink-0" />
-            <h2 className="text-2xl font-extrabold leading-tight">{evaluation.label}</h2>
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-rose-300 space-y-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5 text-rose-700">
+            <div className="p-2.5 rounded-2xl bg-rose-100">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-wider text-rose-600">
+                Alerta · {quien}
+              </span>
+              <h3 className="text-xl font-black text-slate-900 leading-tight">
+                {evaluation.label}
+              </h3>
+            </div>
           </div>
-          <button onClick={onClose} className="p-1 text-stone-400 hover:text-stone-700">
-            <X className="w-6 h-6" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Cerrar"
+          >
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-4 rounded-2xl bg-rose-50 text-center">
-          <p className="text-4xl font-black text-rose-900">
-            {record.sistolica} / {record.diastolica} <span className="text-lg">mmHg</span>
+        <div className="bg-rose-50 rounded-2xl p-4 border border-rose-200 text-center">
+          <p className="text-xs font-bold uppercase text-rose-700">
+            Lectura registrada para {quien}
           </p>
+          <p className="text-3xl font-black text-rose-950 mt-1">
+            {record.sistolica}/{record.diastolica}{' '}
+            <span className="text-sm font-bold">mmHg</span>
+          </p>
+          {record.motivoAlerta && (
+            <p className="text-xs font-bold text-rose-800 mt-1.5">
+              Motivo: {record.motivoAlerta}
+            </p>
+          )}
         </div>
 
-        <p className="text-base text-stone-700 leading-relaxed">
-          Siéntate tranquila, respira despacio durante <strong>10 minutos</strong> y vuelve a
-          tomarla. Ya quedó guardado en tu historial.
+        <p className="text-sm text-slate-600 leading-relaxed">
+          Siéntate tranquilo 10 minutos, respira despacio y vuelve a medir. Avísale a Daniel por WhatsApp si tienes algún síntoma.
         </p>
 
-        <button
-          onClick={handleWhatsAppAlert}
-          className="w-full py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-lg font-bold flex items-center justify-center gap-2 shadow-md"
-        >
-          <PhoneCall className="w-6 h-6" />
-          Avisar a mi hijo por WhatsApp
-        </button>
+        <div className="space-y-2.5 pt-1">
+          <a
+            href={waUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base flex items-center justify-center gap-2 shadow-md transition"
+          >
+            <MessageCircle className="w-5 h-5" />
+            Avisar a Daniel por WhatsApp
+          </a>
 
-        <button
-          onClick={onClose}
-          className="w-full py-3 rounded-xl bg-stone-100 text-stone-700 font-bold text-base"
-        >
-          Entendido, cerrar
-        </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition"
+          >
+            Entendido, cerrar aviso
+          </button>
+        </div>
       </div>
     </div>
   );

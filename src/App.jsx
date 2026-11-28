@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { PlusCircle, BarChart3, Check, RotateCcw } from 'lucide-react';
+import { PlusCircle, BarChart3, CalendarDays, Check, RotateCcw, Sprout, Activity } from 'lucide-react';
 import RegisterForm from './components/RegisterForm';
 import SummaryView from './components/SummaryView';
+import CalendarView from './components/CalendarView';
 import AlertModal from './components/AlertModal';
+import { BotanicalHeaderArt, ModernTechHeaderArt } from './components/ThemeDecorations';
 import {
   getConfig,
   getActiveUser,
@@ -23,6 +25,8 @@ export default function App() {
   const [alertModal, setAlertModal] = useState(null);
   const toastTimer = useRef(null);
 
+  const isPapa = activeUser === 'Papá';
+
   useEffect(() => {
     if (config.scriptUrl) {
       syncFromSheets(config.scriptUrl).then(setRecords);
@@ -34,7 +38,6 @@ export default function App() {
     setActiveUser(user);
   };
 
-  // Filtra solo los registros de la persona seleccionada (Mamá o Papá)
   const userRecords = useMemo(
     () => records.filter((r) => (r.usuario || 'Mamá') === activeUser),
     [records, activeUser]
@@ -72,20 +75,54 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 font-sans">
-      <div className="max-w-md mx-auto px-4 pt-5">
-        <header className="mb-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-extrabold text-teal-900 tracking-tight">
-              Mi Salud
-            </h1>
-            <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-teal-100 text-teal-900">
-              Perfil: {activeUser}
-            </span>
+    <div
+      className={`min-h-screen transition-colors duration-300 font-sans ${
+        isPapa
+          ? 'bg-gradient-to-b from-[#E7E9ED] via-[#F2F3F5] to-[#EAECEF] text-zinc-900'
+          : 'bg-gradient-to-b from-[#E5E2D5] via-[#EFECE2] to-[#E6E8DD] text-stone-900'
+      }`}
+    >
+      <div className="max-w-md mx-auto px-4 pt-4">
+        {/* ENCABEZADO HERO */}
+        <header
+          className={`relative overflow-hidden mb-4 p-5 transition-all duration-300 ${
+            isPapa
+              ? 'rounded-3xl bg-gradient-to-br from-[#1F242B] via-[#2B323C] to-[#3B434F] text-white shadow-lg shadow-zinc-900/15'
+              : 'rounded-[30px] bg-gradient-to-br from-[#234234] via-[#2D5342] to-[#3B624E] text-[#FDFBF7] shadow-lg shadow-stone-900/15'
+          }`}
+        >
+          {isPapa ? <ModernTechHeaderArt /> : <BotanicalHeaderArt />}
+
+          <div className="relative z-10 flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div
+                className={`p-2.5 rounded-2xl backdrop-blur-xs border ${
+                  isPapa
+                    ? 'bg-amber-400/15 border-amber-300/30 text-amber-300'
+                    : 'bg-white/15 border-white/25 text-white'
+                }`}
+              >
+                {isPapa ? <Activity className="w-6 h-6" /> : <Sprout className="w-6 h-6" />}
+              </div>
+              <div>
+                <h1
+                  className={`text-2xl tracking-tight leading-none text-white ${
+                    isPapa ? 'font-black' : 'font-serif font-bold'
+                  }`}
+                >
+                  Hola, {activeUser}
+                </h1>
+                <p className="text-xs font-medium text-white/80 mt-1">
+                  {isPapa
+                    ? 'Panel personal de salud y bienestar'
+                    : 'Tu cuaderno diario de bienestar'}
+                </p>
+              </div>
+            </div>
           </div>
 
-          {/* Selector grande Mamá / Papá */}
-          <div className="grid grid-cols-2 gap-2 p-1.5 bg-stone-200/80 rounded-2xl">
+          {/* Selector Mamá / Papá */}
+          <div className="relative z-10 grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-black/20 backdrop-blur-xs border border-white/15">
             {['Mamá', 'Papá'].map((person) => {
               const isSelected = activeUser === person;
               return (
@@ -93,15 +130,15 @@ export default function App() {
                   key={person}
                   type="button"
                   onClick={() => handleSelectUser(person)}
-                  className={`py-2.5 rounded-xl font-extrabold text-lg transition flex items-center justify-center gap-2 ${
+                  className={`py-2 rounded-xl font-extrabold text-base transition-all flex items-center justify-center gap-2 ${
                     isSelected
                       ? person === 'Mamá'
-                        ? 'bg-teal-700 text-white shadow-sm'
-                        : 'bg-sky-800 text-white shadow-sm'
-                      : 'text-stone-600 hover:text-stone-900'
+                        ? 'bg-[#D97736] text-white shadow-md'
+                        : 'bg-[#D97706] text-white shadow-md'
+                      : 'text-white/80 hover:text-white hover:bg-white/10'
                   }`}
                 >
-                  <span>{person === 'Mamá' ? '👩' : '👨'}</span>
+                  <span>{person === 'Mamá' ? '🌿' : '🧭'}</span>
                   <span>{person}</span>
                 </button>
               );
@@ -110,7 +147,11 @@ export default function App() {
         </header>
 
         {toast && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-emerald-700 text-white font-bold flex items-center justify-between gap-2 shadow-md">
+          <div
+            className={`mb-4 p-3.5 rounded-2xl text-white font-bold flex items-center justify-between gap-2 shadow-lg ${
+              isPapa ? 'bg-[#2B323C]' : 'bg-[#2E5A44]'
+            }`}
+          >
             <span className="flex items-center gap-2 text-base">
               <Check className="w-5 h-5 shrink-0" />
               {toast}
@@ -132,7 +173,15 @@ export default function App() {
           <RegisterForm
             config={config}
             records={userRecords}
+            activeUser={activeUser}
             onSave={handleSaveRecord}
+          />
+        )}
+        {tab === 'calendar' && (
+          <CalendarView
+            records={userRecords}
+            config={config}
+            activeUser={activeUser}
           />
         )}
         {tab === 'summary' && (
@@ -144,29 +193,61 @@ export default function App() {
         )}
       </div>
 
-      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-stone-200 px-4 py-2.5">
-        <div className="max-w-md mx-auto grid grid-cols-2 gap-3">
+      {/* BARRA DE NAVEGACIÓN INFERIOR */}
+      <nav
+        className={`fixed bottom-0 inset-x-0 backdrop-blur-md px-3 py-2.5 shadow-[0_-6px_24px_rgba(0,0,0,0.06)] ${
+          isPapa
+            ? 'bg-white/95 border-t border-zinc-200'
+            : 'bg-[#FDFBF7]/95 border-t border-[#DED6C3]'
+        }`}
+      >
+        <div className="max-w-md mx-auto grid grid-cols-3 gap-2">
           <button
             onClick={() => setTab('register')}
-            className={`py-2.5 rounded-xl flex items-center justify-center gap-2 font-bold text-base ${
+            className={`py-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 font-extrabold text-xs sm:text-sm transition-all ${
               tab === 'register'
-                ? 'bg-teal-700 text-white'
-                : 'bg-stone-100 text-stone-600'
+                ? isPapa
+                  ? 'bg-[#232931] text-white shadow-sm'
+                  : 'bg-[#234234] text-[#FDFBF7] shadow-sm'
+                : isPapa
+                ? 'bg-zinc-100 text-zinc-600'
+                : 'bg-[#EFE9DC] text-stone-700'
             }`}
           >
             <PlusCircle className="w-5 h-5" />
-            Registrar
+            <span>Registrar</span>
           </button>
+
+          <button
+            onClick={() => setTab('calendar')}
+            className={`py-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 font-extrabold text-xs sm:text-sm transition-all ${
+              tab === 'calendar'
+                ? isPapa
+                  ? 'bg-[#232931] text-white shadow-sm'
+                  : 'bg-[#234234] text-[#FDFBF7] shadow-sm'
+                : isPapa
+                ? 'bg-zinc-100 text-zinc-600'
+                : 'bg-[#EFE9DC] text-stone-700'
+            }`}
+          >
+            <CalendarDays className="w-5 h-5" />
+            <span>Calendario</span>
+          </button>
+
           <button
             onClick={() => setTab('summary')}
-            className={`py-2.5 rounded-xl flex items-center justify-center gap-2 font-bold text-base ${
+            className={`py-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 font-extrabold text-xs sm:text-sm transition-all ${
               tab === 'summary'
-                ? 'bg-teal-700 text-white'
-                : 'bg-stone-100 text-stone-600'
+                ? isPapa
+                  ? 'bg-[#232931] text-white shadow-sm'
+                  : 'bg-[#234234] text-[#FDFBF7] shadow-sm'
+                : isPapa
+                ? 'bg-zinc-100 text-zinc-600'
+                : 'bg-[#EFE9DC] text-stone-700'
             }`}
           >
             <BarChart3 className="w-5 h-5" />
-            Resumen {activeUser}
+            <span>Resumen</span>
           </button>
         </div>
       </nav>
