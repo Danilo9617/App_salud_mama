@@ -121,8 +121,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Selector Mamá / Papá */}
-          <div className="relative z-10 grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-black/20 backdrop-blur-xs border border-white/15">
+          {/* Selector Mamá / Papá con alto contraste y minimalismo */}
+          <div className="relative z-10 grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/30 shadow-inner">
             {['Mamá', 'Papá'].map((person) => {
               const isSelected = activeUser === person;
               return (
@@ -130,12 +130,12 @@ export default function App() {
                   key={person}
                   type="button"
                   onClick={() => handleSelectUser(person)}
-                  className={`py-2 rounded-xl font-extrabold text-base transition-all flex items-center justify-center gap-2 ${
+                  className={`py-2.5 rounded-xl font-extrabold text-base transition-all flex items-center justify-center gap-2 ${
                     isSelected
                       ? person === 'Mamá'
-                        ? 'bg-[#D97736] text-white shadow-md'
-                        : 'bg-[#D97706] text-white shadow-md'
-                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                        ? 'bg-amber-600 text-white shadow-md ring-2 ring-white/80'
+                        : 'bg-amber-500 text-zinc-950 shadow-md ring-2 ring-white/80'
+                      : 'bg-white/10 text-white hover:bg-white/20 border border-white/20'
                   }`}
                 >
                   <span>{person === 'Mamá' ? '🌿' : '🧭'}</span>

@@ -454,14 +454,18 @@ export default function RegisterForm({ config, records, activeUser = 'Mamá', on
       <button
         type="submit"
         disabled={saving}
-        className={`w-full py-4 rounded-2xl text-xl font-black text-white shadow-lg flex items-center justify-center gap-2 active:scale-[0.99] transition ${
+        style={{
+          backgroundColor: isPapa ? '#d97706' : '#1b3b2b',
+          color: '#ffffff'
+        }}
+        className={`w-full py-4 rounded-2xl text-xl font-black text-white shadow-lg border-2 flex items-center justify-center gap-2 active:scale-[0.99] transition ${
           isPapa
-            ? 'bg-gradient-to-r from-[#1F242B] to-[#343C46] hover:from-[#161A20] hover:to-[#282F37] shadow-zinc-900/20'
-            : 'bg-[#234234] hover:bg-[#1B3328] shadow-stone-900/15'
+            ? 'bg-amber-600 hover:bg-amber-700 border-amber-800 shadow-amber-900/20'
+            : 'bg-emerald-900 hover:bg-emerald-950 border-emerald-950 shadow-stone-900/20'
         }`}
       >
-        <CheckCircle2 className="w-6 h-6" />
-        {saving ? 'Guardando...' : 'Guardar Registro'}
+        <CheckCircle2 className="w-6 h-6 text-white" />
+        <span>{saving ? 'Guardando...' : 'Guardar Registro'}</span>
       </button>
     </form>
   );
