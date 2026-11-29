@@ -1,46 +1,49 @@
 export function getUserTheme(activeUser = 'Mamá') {
-    const isPapa = activeUser === 'Papá';
-  
-    if (isPapa) {
-      return {
-        isPapa: true,
-        // Fondo general azul hielo limpio
-        pageBg: 'bg-gradient-to-b from-sky-100/70 via-slate-50 to-blue-50/40 text-slate-900',
-        // Tarjeta hero superior estilo marino moderno
-        heroGradient: 'bg-gradient-to-br from-slate-900 via-blue-900 to-cyan-700 text-white shadow-lg shadow-blue-900/15',
-        heroSubtext: 'text-cyan-200',
-        heroBadge: 'bg-white/15 text-white border border-white/25 backdrop-blur-xs',
-        // Selector de usuario
-        selectorActive: 'bg-gradient-to-r from-blue-700 to-cyan-600 text-white shadow-md scale-[1.01]',
-        // Acentos principales
-        accentText: 'text-blue-900',
-        accentSoftBg: 'bg-blue-50 text-blue-800 border-blue-200',
-        accentIconBox: 'bg-blue-100/80 text-blue-700',
-        cardGradient: 'bg-gradient-to-br from-blue-50/90 to-cyan-50/50 border-blue-200/80',
-        moodSelected: 'border-blue-600 bg-blue-50/90 text-blue-950 font-extrabold shadow-xs',
-        inputFocus: 'focus:border-blue-600',
-        primaryBtn: 'bg-gradient-to-r from-blue-700 via-blue-600 to-cyan-600 hover:from-blue-800 hover:to-cyan-700 shadow-blue-600/20',
-        pillActive: 'bg-blue-700 text-white shadow-xs',
-        badgeCount: 'bg-blue-100/80 text-blue-900'
-      };
-    }
-  
-    // Tema Mamá: Botánico & Terracota Cálido (sin rosado, luminoso y elegante)
+  const isPapa = activeUser === 'Papá';
+
+  if (isPapa) {
     return {
-      isPapa: false,
-      pageBg: 'bg-gradient-to-b from-amber-100/60 via-orange-50/30 to-emerald-50/40 text-stone-900',
-      heroGradient: 'bg-gradient-to-br from-emerald-900 via-teal-800 to-amber-700 text-white shadow-lg shadow-teal-900/15',
-      heroSubtext: 'text-amber-200',
-      heroBadge: 'bg-white/15 text-white border border-white/25 backdrop-blur-xs',
-      selectorActive: 'bg-gradient-to-r from-emerald-700 to-teal-600 text-white shadow-md scale-[1.01]',
-      accentText: 'text-emerald-950',
-      accentSoftBg: 'bg-amber-50 text-amber-900 border-amber-200',
-      accentIconBox: 'bg-emerald-100/80 text-emerald-800',
-      cardGradient: 'bg-gradient-to-br from-amber-50/90 via-orange-50/40 to-emerald-50/50 border-amber-200/80',
-      moodSelected: 'border-emerald-700 bg-emerald-50/90 text-emerald-950 font-extrabold shadow-xs',
-      inputFocus: 'focus:border-emerald-700',
-      primaryBtn: 'bg-gradient-to-r from-emerald-700 via-teal-700 to-amber-600 hover:from-emerald-800 hover:to-amber-700 shadow-emerald-700/20',
-      pillActive: 'bg-emerald-700 text-white shadow-xs',
-      badgeCount: 'bg-amber-100/90 text-amber-950'
+      isPapa: true,
+      pageBg: 'bg-gradient-to-b from-[#E7E9ED] via-[#F2F3F5] to-[#EAECEF] text-zinc-900',
+      heroSurface:
+        'rounded-3xl bg-gradient-to-br from-[#1F242B] via-[#2B323C] to-[#3B434F] text-white shadow-lg shadow-zinc-900/15',
+      heroIconBox: 'bg-amber-400/15 border-amber-300/30 text-amber-300',
+      heroTitle: 'font-black',
+      heroSubtitle: 'Panel personal de salud y bienestar',
+      cardSurface: 'rounded-3xl bg-white border border-zinc-200/90 shadow-xs',
+      sectionTitle: 'font-extrabold text-zinc-900',
+      inputSurface: 'bg-zinc-50/90 text-zinc-900 border-zinc-200 focus:border-[#232931]',
+      primaryBtn:
+        'bg-[#D97706] hover:bg-[#B45309] border-[#92400E] text-white shadow-amber-900/20',
+      primaryBtnHex: '#D97706',
+      navSurface: 'bg-white/95 border-t border-zinc-200',
+      navActive: 'bg-[#232931] text-white shadow-sm',
+      navInactive: 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200/70',
+      chartStroke: '#D97706',
+      chartBox: 'rounded-2xl bg-gradient-to-b from-amber-50/60 to-white border-zinc-200',
+      accentColorHex: '#1F242B'
     };
   }
+
+  return {
+    isPapa: false,
+    pageBg: 'bg-gradient-to-b from-[#E5E2D5] via-[#EFECE2] to-[#E6E8DD] text-stone-900',
+    heroSurface:
+      'rounded-[30px] bg-gradient-to-br from-[#234234] via-[#2D5342] to-[#3B624E] text-[#FDFBF7] shadow-lg shadow-stone-900/15',
+    heroIconBox: 'bg-white/15 border-white/25 text-white',
+    heroTitle: 'font-serif font-bold',
+    heroSubtitle: 'Tu cuaderno diario de bienestar',
+    cardSurface: 'rounded-[28px] bg-[#FDFBF7] border border-[#DED6C3] shadow-xs',
+    sectionTitle: 'font-serif font-bold text-[#234234]',
+    inputSurface: 'bg-[#F6F1E6] text-[#234234] border-[#DCD2BC] focus:border-[#2E5A44]',
+    primaryBtn:
+      'bg-[#1B3B2B] hover:bg-[#142D21] border-[#10241A] text-white shadow-stone-900/20',
+    primaryBtnHex: '#1B3B2B',
+    navSurface: 'bg-[#FDFBF7]/95 border-t border-[#DED6C3]',
+    navActive: 'bg-[#234234] text-[#FDFBF7] shadow-sm',
+    navInactive: 'bg-[#EFE9DC] text-stone-700 hover:bg-[#E5DEC9]',
+    chartStroke: '#2E5A44',
+    chartBox: 'rounded-2xl bg-[#F7F3EA] border-[#E2D9C5]',
+    accentColorHex: '#234234'
+  };
+}

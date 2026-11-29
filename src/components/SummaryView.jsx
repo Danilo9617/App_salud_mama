@@ -12,51 +12,14 @@ import {
   Smile,
   FileText
 } from 'lucide-react';
+import {
+  normalizeLocalDay,
+  formatDayLabel,
+  diffDaysFromToday,
+  evaluateGlucose
+} from '../utils/healthUtils';
+import { getUserTheme } from '../utils/themeConfig';
 import { LeafCornerBadge } from './ThemeDecorations';
-
-function normalizeLocalDay(rawFecha) {
-  if (!rawFecha) return '';
-  const str = String(rawFecha).trim();
-
-  const dmy = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (dmy) {
-    const [, d, m, y] = dmy;
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    return str;
-  }
-
-  const parsed = new Date(str);
-  if (!isNaN(parsed.getTime())) {
-    const y = parsed.getFullYear();
-    const m = String(parsed.getMonth() + 1).padStart(2, '0');
-    const d = String(parsed.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
-  return str;
-}
-
-function formatDayLabel(ymd) {
-  if (!ymd || !ymd.includes('-')) return ymd;
-  const [y, m, d] = ymd.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString('es-CO', {
-    day: 'numeric',
-    month: 'short'
-  });
-}
-
-function diffDaysFromToday(ymd) {
-  if (!ymd || !ymd.includes('-')) return null;
-  const [y, m, d] = ymd.split('-').map(Number);
-  const target = new Date(y, m - 1, d);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((today - target) / (1000 * 60 * 60 * 24));
-}
 
 function formatMoodDisplay(animo, isPapa) {
   if (!animo) return '';
@@ -65,27 +28,15 @@ function formatMoodDisplay(animo, isPapa) {
   return animo;
 }
 
-function classifyGlucose(val, condicion = '') {
-  const isFasting = condicion.toLowerCase().includes('ayuna');
-  if (isFasting) {
-    if (val < 100) return { label: 'Normal (Ayunas)', color: 'text-emerald-800 bg-emerald-50 border-emerald-200' };
-    if (val <= 125) return { label: 'Elevada (Ayunas)', color: 'text-amber-800 bg-amber-50 border-amber-200' };
-    return { label: 'Alta (Ayunas)', color: 'text-rose-800 bg-rose-50 border-rose-200' };
-  }
-  if (val < 140) return { label: 'Normal', color: 'text-emerald-800 bg-emerald-50 border-emerald-200' };
-  if (val <= 199) return { label: 'Elevada', color: 'text-amber-800 bg-amber-50 border-amber-200' };
-  return { label: 'Alta', color: 'text-rose-800 bg-rose-50 border-rose-200' };
-}
-
-function GlucoseChart({ points, isPapa }) {
+function GlucoseChart({ points, theme }) {
   if (!points || points.length === 0) return null;
 
   const ordered = [...points].reverse();
   const width = 320;
-  const height = 145;
+  const height = 152;
   const padX = 28;
   const padTop = 26;
-  const padBottom = 28;
+  const padBottom = 30;
 
   const values = ordered.map((p) => Number(p.glucosa));
   const minVal = Math.min(...values, 70);
@@ -103,46 +54,69 @@ function GlucoseChart({ points, isPapa }) {
   };
 
   const ref140Y = getY(140);
-  const coords = ordered.map((p, idx) => ({
-    x: getX(idx),
-    y: getY(Number(p.glucosa)),
-    val: Number(p.glucosa),
-    label: formatDayLabel(p.dayKey)
-  }));
+  const strokeColor = theme.chartStroke;
+
+  const coords = ordered.map((p, idx) => {
+    const val = Number(p.glucosa);
+    const evalRes = evaluateGlucose(val, p.condicionGlucosa);
+    const isFasting = String(p.condicionGlucosa || '').toLowerCase().includes('ayuna');
+    return {
+      x: getX(idx),
+      y: getY(val),
+      val,
+      label: formatDayLabel(p.dayKey),
+      isFasting,
+      isOutOfRange: Boolean(evalRes && evalRes.level !== 'normal')
+    };
+  });
 
   const linePath = coords
-    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x} ${c.y}`)
+    .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
     .join(' ');
 
   const areaPath =
     coords.length > 1
-      ? `${linePath} L ${coords[coords.length - 1].x} ${height - padBottom} L ${coords[0].x} ${height - padBottom} Z`
+      ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${height - padBottom} L ${coords[0].x.toFixed(1)} ${height - padBottom} Z`
       : '';
 
-  const strokeColor = isPapa ? '#d97706' : '#2E5A44';
-
   return (
-    <div
-      className={`p-3 border ${
-        isPapa
-          ? 'rounded-2xl bg-gradient-to-b from-amber-50/60 to-white border-zinc-200'
-          : 'rounded-2xl bg-[#F7F3EA] border-[#E2D9C5]'
-      }`}
-    >
-      <div className="flex items-center justify-between mb-1 px-1">
+    <div className={`p-3 border ${theme.chartBox}`}>
+      <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 px-1">
         <span
-          className={`text-[11px] font-bold uppercase tracking-wider ${
-            isPapa ? 'text-amber-800' : 'text-[#2E5A44]'
+          className={`text-xs font-bold uppercase tracking-wider ${
+            theme.isPapa ? 'text-amber-900' : 'text-[#2E5A44]'
           }`}
         >
           Evolución (mg/dL)
         </span>
-        <span className="text-[11px] font-semibold text-zinc-400">
-          Línea guía: 140 mg/dL
-        </span>
+        <div className="flex items-center gap-2.5 text-[11px] font-semibold text-zinc-600">
+          <span className="inline-flex items-center gap-1">
+            <span
+              className="w-2.5 h-2.5 rounded-full inline-block"
+              style={{ backgroundColor: strokeColor }}
+            />
+            Ayunas
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span
+              className="w-2.5 h-2.5 rounded-full border-2 bg-white inline-block"
+              style={{ borderColor: strokeColor }}
+            />
+            Post-comida
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" />
+            Alta/Baja
+          </span>
+        </div>
       </div>
 
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-36 overflow-visible">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Gráfica de evolución de glucosa en mg/dL"
+        className="w-full h-36 overflow-visible"
+      >
         <defs>
           <linearGradient id="glucoseFillWarm" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
@@ -153,10 +127,10 @@ function GlucoseChart({ points, isPapa }) {
         {ref140Y >= padTop && ref140Y <= height - padBottom && (
           <line
             x1={padX - 8}
-            y1={ref140Y}
+            y1={ref140Y.toFixed(1)}
             x2={width - padX + 8}
-            y2={ref140Y}
-            stroke="#cbd5e1"
+            y2={ref140Y.toFixed(1)}
+            stroke="#94a3b8"
             strokeWidth="1.5"
             strokeDasharray="4 4"
           />
@@ -175,34 +149,45 @@ function GlucoseChart({ points, isPapa }) {
           />
         )}
 
-        {coords.map((c, idx) => (
-          <g key={idx}>
-            <circle
-              cx={c.x}
-              cy={c.y}
-              r="5.5"
-              fill="#ffffff"
-              stroke={strokeColor}
-              strokeWidth="3"
-            />
-            <text
-              x={c.x}
-              y={c.y - 10}
-              textAnchor="middle"
-              className="fill-zinc-800 font-extrabold text-[11px]"
-            >
-              {c.val}
-            </text>
-            <text
-              x={c.x}
-              y={height - 8}
-              textAnchor="middle"
-              className="fill-zinc-500 font-semibold text-[10px] capitalize"
-            >
-              {c.label}
-            </text>
-          </g>
-        ))}
+        {coords.map((c, idx) => {
+          const pointStroke = c.isOutOfRange ? '#e11d48' : strokeColor;
+          const pointFill = c.isOutOfRange
+            ? '#e11d48'
+            : c.isFasting
+            ? strokeColor
+            : '#ffffff';
+
+          return (
+            <g key={idx}>
+              <circle
+                cx={c.x.toFixed(1)}
+                cy={c.y.toFixed(1)}
+                r="5.5"
+                fill={pointFill}
+                stroke={pointStroke}
+                strokeWidth="2.8"
+              />
+              <text
+                x={c.x.toFixed(1)}
+                y={(c.y - 10).toFixed(1)}
+                textAnchor="middle"
+                className={`font-extrabold text-[11px] ${
+                  c.isOutOfRange ? 'fill-rose-700' : 'fill-zinc-800'
+                }`}
+              >
+                {c.val}
+              </text>
+              <text
+                x={c.x.toFixed(1)}
+                y={height - 8}
+                textAnchor="middle"
+                className="fill-zinc-600 font-semibold text-[11px] capitalize"
+              >
+                {c.label}
+              </text>
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
@@ -210,7 +195,8 @@ function GlucoseChart({ points, isPapa }) {
 
 export default function SummaryView({ records = [], config, activeUser = 'Mamá' }) {
   const [range, setRange] = useState('7');
-  const isPapa = activeUser === 'Papá';
+  const theme = useMemo(() => getUserTheme(activeUser), [activeUser]);
+  const isPapa = theme.isPapa;
 
   const allNormalized = useMemo(() => {
     return records
@@ -263,9 +249,24 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
   const shiftStats = useMemo(() => {
     const shifts = [
-      { key: 'Mañana', label: 'Mañana', icon: Sunrise, accent: 'text-amber-700 bg-amber-50 border-amber-200/80' },
-      { key: 'Tarde', label: 'Tarde', icon: Sun, accent: 'text-orange-700 bg-orange-50 border-orange-200/80' },
-      { key: 'Noche', label: 'Noche', icon: Moon, accent: 'text-zinc-700 bg-zinc-100 border-zinc-300/80' }
+      {
+        key: 'Mañana',
+        label: 'Mañana',
+        icon: Sunrise,
+        accent: 'text-amber-800 bg-amber-50 border-amber-200/80'
+      },
+      {
+        key: 'Tarde',
+        label: 'Tarde',
+        icon: Sun,
+        accent: 'text-orange-800 bg-orange-50 border-orange-200/80'
+      },
+      {
+        key: 'Noche',
+        label: 'Noche',
+        icon: Moon,
+        accent: 'text-zinc-800 bg-zinc-100 border-zinc-300/80'
+      }
     ];
 
     return shifts.map((s) => {
@@ -322,7 +323,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
         id: 'Cansada',
         label: isPapa ? 'Cansado / flojo' : 'Cansada / floja',
         emoji: '😔',
-        barColor: 'bg-amber-400'
+        barColor: 'bg-amber-500'
       },
       {
         id: 'Dolor',
@@ -334,7 +335,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
         id: 'Mareada',
         label: isPapa ? 'Mareado' : 'Mareada',
         emoji: '😵‍💫',
-        barColor: 'bg-rose-500'
+        barColor: 'bg-rose-600'
       }
     ];
 
@@ -363,7 +364,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
       avg,
       total: gRecords.length,
       recent: gRecords.slice(0, 8),
-      status: classifyGlucose(Number(latest.glucosa), latest.condicionGlucosa)
+      status: evaluateGlucose(Number(latest.glucosa), latest.condicionGlucosa)
     };
   }, [normalizedRecords]);
 
@@ -376,7 +377,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
       return;
     }
 
-    const accentColor = isPapa ? '#1F242B' : '#234234';
+    const accentColor = theme.accentColorHex;
     const todayFormatted = new Date().toLocaleDateString('es-CO', {
       day: 'numeric',
       month: 'long',
@@ -478,17 +479,13 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
     printWindow.document.close();
   };
 
-  const cardBase = isPapa
-    ? 'rounded-3xl bg-white border border-zinc-200/90 shadow-xs'
-    : 'rounded-[28px] bg-[#FDFBF7] border border-[#DED6C3] shadow-xs';
-
   if (!allNormalized.length) {
     return (
-      <div className={`${cardBase} p-6 text-center mt-2`}>
+      <div className={`${theme.cardSurface} p-6 text-center mt-2`}>
         <p className="text-lg font-extrabold text-zinc-700">
           Aún no hay registros para {activeUser}
         </p>
-        <p className="text-zinc-500 mt-1 text-base">
+        <p className="text-zinc-600 mt-1 text-base">
           Cuando anote su primera toma en &ldquo;Registrar&rdquo;, aquí aparecerá su resumen.
         </p>
       </div>
@@ -496,10 +493,12 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
   }
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-32">
       {/* BARRA DE PERIODO (7 / 30 / TODAS) + SACAR PDF */}
-      <div className={`${cardBase} p-3.5 space-y-3`}>
+      <div className={`${theme.cardSurface} p-3.5 space-y-3`}>
         <div
+          role="group"
+          aria-label="Filtrar periodo de tiempo"
           className={`grid grid-cols-3 gap-1.5 p-1 rounded-2xl ${
             isPapa ? 'bg-zinc-100' : 'bg-[#EFE9DC]'
           }`}
@@ -514,13 +513,10 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setRange(opt.id)}
-                className={`py-2 rounded-xl text-sm font-extrabold transition-all ${
-                  active
-                    ? isPapa
-                      ? 'bg-[#232931] text-white shadow-xs'
-                      : 'bg-[#234234] text-[#FDFBF7] shadow-xs'
-                    : 'text-zinc-600 hover:text-zinc-900'
+                className={`min-h-[44px] py-2 rounded-xl text-sm font-extrabold transition-all ${
+                  active ? theme.navActive : 'text-zinc-700 hover:text-zinc-950'
                 }`}
               >
                 {opt.label}
@@ -529,9 +525,9 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
           })}
         </div>
 
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between px-1 gap-2">
           <div>
-            <p className="text-xs font-bold text-zinc-400">{rangeLabel}</p>
+            <p className="text-xs font-bold text-zinc-500">{rangeLabel}</p>
             <p className="text-sm font-extrabold text-zinc-800">
               {normalizedRecords.length}{' '}
               {normalizedRecords.length === 1 ? 'toma en este periodo' : 'tomas en este periodo'}
@@ -540,27 +536,27 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
           <button
             type="button"
             onClick={handleExportPDF}
-            className={`px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white flex items-center gap-2 shadow-sm active:scale-95 transition ${
+            className={`min-h-[44px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white flex items-center gap-2 shadow-sm active:scale-95 transition ${
               isPapa
                 ? 'bg-[#D97706] hover:bg-[#B45309]'
                 : 'bg-[#D97736] hover:bg-[#C26527]'
             }`}
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-4 h-4" aria-hidden="true" />
             Sacar PDF
           </button>
         </div>
       </div>
 
       {!normalizedRecords.length ? (
-        <div className={`${cardBase} p-6 text-center`}>
+        <div className={`${theme.cardSurface} p-6 text-center`}>
           <p className="text-base font-bold text-zinc-700">
             No hay tomas registradas en los {rangeLabel.toLowerCase()}.
           </p>
           <button
             type="button"
             onClick={() => setRange('all')}
-            className="mt-3 text-sm font-extrabold underline text-zinc-800"
+            className="mt-3 min-h-[44px] px-4 py-2 rounded-xl text-sm font-extrabold underline text-zinc-800"
           >
             Ver todas las tomas históricas ({allNormalized.length})
           </button>
@@ -568,19 +564,15 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
       ) : (
         <>
           {/* BLOQUE 1: TENSIÓN ARTERIAL */}
-          <section className={`${cardBase} p-5 space-y-4`}>
+          <section className={`${theme.cardSurface} p-5 space-y-4`}>
             <div className="flex items-center justify-between">
-              <h2
-                className={`text-lg flex items-center gap-2 ${
-                  isPapa ? 'font-extrabold text-zinc-900' : 'font-serif font-bold text-[#234234]'
-                }`}
-              >
+              <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
                 <div
                   className={`p-1.5 rounded-xl ${
                     isPapa ? 'bg-amber-50 text-amber-700' : 'bg-[#E8F1EC] text-[#2E5A44]'
                   }`}
                 >
-                  <HeartPulse className="w-5 h-5" />
+                  <HeartPulse className="w-5 h-5" aria-hidden="true" />
                 </div>
                 Tensión de {activeUser}
               </h2>
@@ -595,7 +587,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                     : 'bg-[#F4EAD8]/70 border-[#E4CFAF]'
                 }`}
               >
-                <p className="text-xs font-bold uppercase text-zinc-500">
+                <p className="text-xs font-bold uppercase text-zinc-600">
                   Promedio ({range === 'all' ? 'total' : `${range}d`})
                 </p>
                 <p
@@ -605,7 +597,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                 >
                   {bpStats.avgSys}/{bpStats.avgDia}
                 </p>
-                <p className="text-xs font-semibold text-zinc-500 mt-0.5">
+                <p className="text-xs font-semibold text-zinc-600 mt-0.5">
                   mmHg · {bpStats.total} tomas
                 </p>
               </div>
@@ -617,15 +609,15 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                     : 'bg-[#EBF3EE]/80 border-[#C6DEC9]'
                 }`}
               >
-                <p className="text-xs font-bold uppercase text-zinc-500">En meta</p>
+                <p className="text-xs font-bold uppercase text-zinc-600">En meta</p>
                 <p
                   className={`text-2xl font-black mt-1 ${
-                    isPapa ? 'text-emerald-700' : 'text-[#2E5A44]'
+                    isPapa ? 'text-emerald-800' : 'text-[#2E5A44]'
                   }`}
                 >
                   {bpStats.controlledPct}%
                 </p>
-                <p className="text-xs font-semibold text-zinc-500 mt-0.5">
+                <p className="text-xs font-semibold text-zinc-600 mt-0.5">
                   ≤ {config?.targetSys || 139}/{config?.targetDia || 89}
                 </p>
               </div>
@@ -633,7 +625,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
             {/* Promedio según momento del día */}
             <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500 mb-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-600 mb-2">
                 Promedio según momento del día
               </h3>
               <div className="grid grid-cols-3 gap-2">
@@ -651,7 +643,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                       <span
                         className={`inline-flex items-center gap-1 text-xs font-extrabold px-2 py-0.5 rounded-lg border ${sh.accent}`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
+                        <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                         {sh.label}
                       </span>
 
@@ -660,12 +652,12 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                           <p className="text-base font-black text-zinc-800 mt-2">
                             {sh.avgSys}/{sh.avgDia}
                           </p>
-                          <p className="text-[11px] font-semibold text-zinc-400">
+                          <p className="text-xs font-semibold text-zinc-500">
                             {sh.count} {sh.count === 1 ? 'toma' : 'tomas'}
                           </p>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-zinc-400 my-2.5">Sin tomas</p>
+                        <p className="text-xs font-semibold text-zinc-500 my-2.5">Sin tomas</p>
                       )}
                     </div>
                   );
@@ -675,8 +667,8 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
             {/* Promedio por día */}
             <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
-                <CalendarDays className="w-4 h-4" />
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-600 mb-2 flex items-center gap-1.5">
+                <CalendarDays className="w-4 h-4" aria-hidden="true" />
                 Promedio por día ({dailyGroups.length} {dailyGroups.length === 1 ? 'día' : 'días'})
               </h3>
               <div
@@ -713,7 +705,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                         <span
                           className={`font-black text-base ${
                             isHigh
-                              ? 'text-amber-600'
+                              ? 'text-amber-700'
                               : isPapa
                               ? 'text-zinc-900'
                               : 'text-[#234234]'
@@ -722,9 +714,9 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                           {day.avgSys}/{day.avgDia}
                         </span>
                         {isHigh ? (
-                          <AlertTriangle className="w-4 h-4 text-amber-500" />
+                          <AlertTriangle className="w-4 h-4 text-amber-600" aria-hidden="true" />
                         ) : (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
                         )}
                       </div>
                     </div>
@@ -736,15 +728,11 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
           {/* BLOQUE 2: ÁNIMO */}
           {moodStats && (
-            <section className={`${cardBase} p-5 space-y-4`}>
+            <section className={`${theme.cardSurface} p-5 space-y-4`}>
               <div className="flex items-center justify-between">
-                <h2
-                  className={`text-lg flex items-center gap-2 ${
-                    isPapa ? 'font-extrabold text-zinc-900' : 'font-serif font-bold text-[#234234]'
-                  }`}
-                >
-                  <div className="p-1.5 rounded-xl bg-amber-50 text-amber-600">
-                    <Smile className="w-5 h-5" />
+                <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
+                  <div className="p-1.5 rounded-xl bg-amber-50 text-amber-700">
+                    <Smile className="w-5 h-5" aria-hidden="true" />
                   </div>
                   ¿Cómo se ha sentido?
                 </h2>
@@ -758,7 +746,9 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                   <div key={m.id} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
                       <span className="font-bold text-zinc-700 flex items-center gap-2">
-                        <span className="text-base">{m.emoji}</span>
+                        <span className="text-base" aria-hidden="true">
+                          {m.emoji}
+                        </span>
                         <span>{m.label}</span>
                       </span>
                       <span className="font-extrabold text-zinc-600 text-xs">
@@ -778,19 +768,15 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
           )}
 
           {/* BLOQUE 3: AZÚCAR */}
-          <section className={`${cardBase} p-5 space-y-4`}>
+          <section className={`${theme.cardSurface} p-5 space-y-4`}>
             <div className="flex items-center justify-between">
-              <h2
-                className={`text-lg flex items-center gap-2 ${
-                  isPapa ? 'font-extrabold text-zinc-900' : 'font-serif font-bold text-[#234234]'
-                }`}
-              >
+              <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
                 <div
                   className={`p-1.5 rounded-xl ${
                     isPapa ? 'bg-amber-50 text-amber-700' : 'bg-[#E8F1EC] text-[#2E5A44]'
                   }`}
                 >
-                  <Droplets className="w-5 h-5" />
+                  <Droplets className="w-5 h-5" aria-hidden="true" />
                 </div>
                 Azúcar (Glucosa)
               </h2>
@@ -802,7 +788,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
             </div>
 
             {!glucoseStats ? (
-              <p className="text-sm text-zinc-500 bg-zinc-50 p-4 rounded-2xl border border-zinc-200/80">
+              <p className="text-sm text-zinc-600 bg-zinc-50 p-4 rounded-2xl border border-zinc-200/80">
                 No hay mediciones de glucosa en este periodo para {activeUser}.
               </p>
             ) : (
@@ -815,20 +801,22 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                         : 'bg-[#F4EAD8]/60 border-[#E4CFAF]'
                     }`}
                   >
-                    <p className="text-xs font-bold uppercase text-zinc-500">Última toma</p>
+                    <p className="text-xs font-bold uppercase text-zinc-600">Última toma</p>
                     <p
                       className={`text-2xl font-black mt-1 ${
                         isPapa ? 'text-zinc-950' : 'text-[#234234]'
                       }`}
                     >
                       {glucoseStats.latest.glucosa}{' '}
-                      <span className="text-xs font-bold text-zinc-500">mg/dL</span>
+                      <span className="text-xs font-bold text-zinc-600">mg/dL</span>
                     </p>
-                    <span
-                      className={`inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded-md border ${glucoseStats.status.color}`}
-                    >
-                      {glucoseStats.status.label}
-                    </span>
+                    {glucoseStats.status && (
+                      <span
+                        className={`inline-block mt-1 text-xs font-bold px-2 py-0.5 rounded-md border ${glucoseStats.status.badgeColor}`}
+                      >
+                        {glucoseStats.status.label}
+                      </span>
+                    )}
                   </div>
 
                   <div
@@ -838,13 +826,13 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                         : 'bg-white border-[#E2D9C5]'
                     }`}
                   >
-                    <p className="text-xs font-bold uppercase text-zinc-500">Promedio azúcar</p>
+                    <p className="text-xs font-bold uppercase text-zinc-600">Promedio azúcar</p>
                     <p className="text-2xl font-black text-zinc-800 mt-1">
                       {glucoseStats.avg}{' '}
-                      <span className="text-xs font-bold text-zinc-500">mg/dL</span>
+                      <span className="text-xs font-bold text-zinc-600">mg/dL</span>
                     </p>
-                    <p className="text-xs font-semibold text-zinc-500 mt-1 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
+                    <p className="text-xs font-semibold text-zinc-600 mt-1 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                       {glucoseStats.daysSince === 0
                         ? 'Medida hoy'
                         : glucoseStats.daysSince === 1
@@ -854,10 +842,10 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                   </div>
                 </div>
 
-                <GlucoseChart points={glucoseStats.recent} isPapa={isPapa} />
+                <GlucoseChart points={glucoseStats.recent} theme={theme} />
 
                 <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-500 mb-2">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-600 mb-2">
                     Mediciones de azúcar en este periodo
                   </h3>
                   <div
@@ -868,7 +856,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                     }`}
                   >
                     {glucoseStats.recent.map((item) => {
-                      const st = classifyGlucose(Number(item.glucosa), item.condicionGlucosa);
+                      const st = evaluateGlucose(Number(item.glucosa), item.condicionGlucosa);
                       return (
                         <div
                           key={item.id}
@@ -879,15 +867,17 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                               {formatDayLabel(item.dayKey)}
                               {item.hora ? ` · ${item.hora}` : ''}
                             </p>
-                            <p className="text-xs text-zinc-500">
+                            <p className="text-xs text-zinc-600">
                               {item.condicionGlucosa || 'Sin especificar momento'}
                             </p>
                           </div>
-                          <span
-                            className={`font-extrabold text-sm px-2.5 py-1 rounded-xl border ${st.color}`}
-                          >
-                            {item.glucosa} mg/dL
-                          </span>
+                          {st && (
+                            <span
+                              className={`font-extrabold text-sm px-2.5 py-1 rounded-xl border ${st.badgeColor}`}
+                            >
+                              {item.glucosa} mg/dL
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -899,19 +889,19 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
           {/* BLOQUE 4: HISTORIAL */}
           <section className="space-y-2.5">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-zinc-500 px-1">
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-zinc-600 px-1">
               Historial de tomas ({normalizedRecords.length})
             </h2>
             {normalizedRecords.slice(0, range === 'all' ? 50 : 25).map((r) => (
               <div
                 key={r.id}
-                className={`${cardBase} p-4 flex items-center justify-between gap-3`}
+                className={`history-card ${theme.cardSurface} p-4 flex items-center justify-between gap-3`}
               >
                 <div className="space-y-0.5">
                   <p className="font-bold text-zinc-800 text-sm capitalize">
                     {formatDayLabel(r.dayKey)} · {r.hora} ({r.jornada})
                   </p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-zinc-600">
                     Ánimo: {formatMoodDisplay(r.animo, isPapa)}
                     {r.pulso ? ` · Pulso: ${r.pulso}` : ''}
                     {r.glucosa ? ` · Azúcar: ${r.glucosa} mg/dL` : ''}
@@ -930,7 +920,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                   >
                     {r.sistolica}/{r.diastolica}
                   </p>
-                  <span className="text-[11px] font-bold text-zinc-500">
+                  <span className="text-xs font-bold text-zinc-600">
                     {r.estadoAlerta || 'Controlada'}
                   </span>
                 </div>
