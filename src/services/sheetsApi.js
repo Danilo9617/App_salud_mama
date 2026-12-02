@@ -4,9 +4,13 @@ const OUTBOX_KEY = 'salud_familia_outbox_v1';
 const CONFIG_KEY = 'salud_familia_config_v1';
 const ACTIVE_USER_KEY = 'salud_familia_active_user_v1';
 
+const ENV_SCRIPT_URL =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_SHEETS_URL
+    ? String(import.meta.env.VITE_SHEETS_URL).trim()
+    : '';
+
 const DEFAULT_CONFIG = {
-  scriptUrl:
-    'https://script.google.com/macros/s/AKfycbzs8EaVBxVAvrNMWpHUu6cRJDKA1dyN4BC7T5p7t0RIB8630AklaivKC5dWQQwkbn3a-w/exec',
+  scriptUrl: ENV_SCRIPT_URL,
   whatsapp: '573013179537',
   targetSys: 139,
   targetDia: 89,
@@ -33,6 +37,19 @@ function writeStorageArray(key, list) {
   }
 }
 
+function dedupeById(list) {
+  const map = new Map();
+  for (const item of list) {
+    if (!item) continue;
+    const key =
+      item.id !== undefined && item.id !== null && item.id !== ''
+        ? String(item.id)
+        : `${item.usuario || 'Mamá'}_${item.fecha}_${item.hora}_${Math.random()}`;
+    map.set(key, item);
+  }
+  return Array.from(map.values());
+}
+
 export function getActiveUser() {
   try {
     return localStorage.getItem(ACTIVE_USER_KEY) || 'Mamá';
@@ -57,7 +74,7 @@ export function getConfig() {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
-      scriptUrl: parsed.scriptUrl || DEFAULT_CONFIG.scriptUrl,
+      scriptUrl: ENV_SCRIPT_URL || parsed.scriptUrl || DEFAULT_CONFIG.scriptUrl,
       whatsapp: parsed.whatsapp || DEFAULT_CONFIG.whatsapp
     };
   } catch {
@@ -67,12 +84,13 @@ export function getConfig() {
 
 export function getLocalRecords() {
   const v2 = readStorageArray(STORAGE_KEY);
-  if (v2.length > 0) return v2;
+  if (v2.length > 0) return dedupeById(v2);
 
   const legacy = readStorageArray(LEGACY_STORAGE_KEY);
   if (legacy.length > 0) {
-    writeStorageArray(STORAGE_KEY, legacy);
-    return legacy;
+    const cleaned = dedupeById(legacy);
+    writeStorageArray(STORAGE_KEY, cleaned);
+    return cleaned;
   }
   return [];
 }
@@ -83,7 +101,6 @@ export function getPendingCount() {
 
 function enqueueOutbox(op) {
   const queue = readStorageArray(OUTBOX_KEY);
-  // Si se borra un registro que aún no había subido, simplemente sacarlo de la cola
   if (op.type === 'delete') {
     const wasPendingCreate = queue.some(
       (item) => item.type === 'create' && String(item.id) === String(op.id)
@@ -96,7 +113,10 @@ function enqueueOutbox(op) {
     writeStorageArray(OUTBOX_KEY, [...filtered, op]);
     return;
   }
-  writeStorageArray(OUTBOX_KEY, [...queue, op]);
+  const withoutSameCreate = queue.filter(
+    (item) => !(item.type === 'create' && String(item.id) === String(op.id))
+  );
+  writeStorageArray(OUTBOX_KEY, [...withoutSameCreate, op]);
 }
 
 async function sendToSheets(scriptUrl, payload) {
@@ -141,11 +161,13 @@ export async function syncFromSheets(scriptUrl) {
   }
 
   try {
-    // 1. Subir primero cualquier toma guardada sin internet
     await flushOutbox(scriptUrl);
 
-    // 2. Traer historial actualizado de Sheets
-    const res = await fetch(scriptUrl);
+    const res = await fetch(scriptUrl, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
     const data = await res.json();
     if (data.status === 'ok' && Array.isArray(data.records)) {
       const normalized = data.records.map((r) => ({
@@ -157,27 +179,23 @@ export async function syncFromSheets(scriptUrl) {
         animo: r.Animo,
         sistolica: Number(r.Sistolica),
         diastolica: Number(r.Diastolica),
-        pulso: r.Pulso ? Number(r.Pulso) : null,
-        glucosa: r.Glucosa ? Number(r.Glucosa) : null,
+        pulso: r.Pulso !== '' && r.Pulso != null ? Number(r.Pulso) : null,
+        glucosa: r.Glucosa !== '' && r.Glucosa != null ? Number(r.Glucosa) : null,
         condicionGlucosa: r.Condicion_Glucosa || '',
         estadoAlerta: r.Estado_Alerta || 'Controlada',
         motivoAlerta: r.Motivo_Alerta || ''
       }));
 
-      // Conservar en vista local cualquier registro que siga pendiente en outbox
       const pendingCreates = readStorageArray(OUTBOX_KEY)
         .filter((op) => op.type === 'create')
         .map((op) => op.payload);
 
-      const remoteIds = new Set(normalized.map((item) => String(item.id)));
-      const localOnly = pendingCreates.filter((item) => !remoteIds.has(String(item.id)));
-
-      const merged = [...normalized, ...localOnly];
+      const merged = dedupeById([...normalized, ...pendingCreates]);
       writeStorageArray(STORAGE_KEY, merged);
 
       return {
         records: merged,
-        status: localOnly.length > 0 ? 'offline' : 'synced',
+        status: pendingCreates.length > 0 ? 'offline' : 'synced',
         pendingCount: getPendingCount()
       };
     }
@@ -194,7 +212,7 @@ export async function syncFromSheets(scriptUrl) {
 
 export async function saveRecord(record, scriptUrl) {
   const current = getLocalRecords();
-  const updated = [...current, record];
+  const updated = dedupeById([...current, record]);
   writeStorageArray(STORAGE_KEY, updated);
 
   if (!scriptUrl || !scriptUrl.startsWith('http') || !navigator.onLine) {
@@ -213,15 +231,14 @@ export async function saveRecord(record, scriptUrl) {
 }
 
 export async function deleteRecord(id, scriptUrl) {
-  const current = getLocalRecords();
-  const updated = current.filter((r) => String(r.id) !== String(id));
-  writeStorageArray(STORAGE_KEY, updated);
+  const current = getLocalRecords().filter((r) => String(r.id) !== String(id));
+  writeStorageArray(STORAGE_KEY, current);
 
   const deletePayload = { action: 'delete', id };
 
   if (!scriptUrl || !scriptUrl.startsWith('http') || !navigator.onLine) {
     enqueueOutbox({ type: 'delete', id, payload: deletePayload });
-    return { records: updated, pendingCount: getPendingCount() };
+    return { records: current, pendingCount: getPendingCount() };
   }
 
   try {
@@ -231,5 +248,5 @@ export async function deleteRecord(id, scriptUrl) {
     enqueueOutbox({ type: 'delete', id, payload: deletePayload });
   }
 
-  return { records: updated, pendingCount: getPendingCount() };
+  return { records: current, pendingCount: getPendingCount() };
 }
