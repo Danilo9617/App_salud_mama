@@ -1,13 +1,67 @@
+/* Hallmark Stamp: v1.0 | Subject: Family Health PWA (Mamá & Papá) | Waivers: none */
 @import "tailwindcss";
 
-/* Ocultar flechas diminutas en inputs numéricos para lectura limpia en móvil */
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button {
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+
+  --surface-page: #efe8d8;
+  --surface-card: #fcfaf5;
+  --surface-muted: #e5dcc8;
+  --ink-primary: #1d2b24;
+  --ink-secondary: #4a5950;
+  --accent-primary: #1f4d3a;
+  --accent-secondary: #b85224;
+  --border-subtle: #cfc3aa;
+}
+
+[data-theme="papa"] {
+  --surface-page: #e9ecf0;
+  --surface-card: #ffffff;
+  --surface-muted: #dce1e8;
+  --ink-primary: #171c22;
+  --ink-secondary: #475261;
+  --accent-primary: #1e293b;
+  --accent-secondary: #b45309;
+  --border-subtle: #c5cdd8;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: var(--surface-page);
+  color: var(--ink-primary);
+  overflow-x: clip;
+  min-width: 0;
+}
+
+h1,
+h2,
+.font-editorial {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+button,
+a,
+input {
+  min-width: 0;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent-secondary);
+  outline-offset: 2px;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
 
-input[type='number'] {
+input[type="number"] {
   -moz-appearance: textfield;
 }
 
@@ -20,9 +74,9 @@ input[type='number'] {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
   }
 }

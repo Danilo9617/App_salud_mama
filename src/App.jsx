@@ -15,7 +15,6 @@ import RegisterForm from './components/RegisterForm';
 import SummaryView from './components/SummaryView';
 import CalendarView from './components/CalendarView';
 import AlertModal from './components/AlertModal';
-import { BotanicalHeaderArt, ModernTechHeaderArt } from './components/ThemeDecorations';
 import { getUserTheme } from './utils/themeConfig';
 import {
   getConfig,
@@ -42,6 +41,10 @@ export default function App() {
 
   const theme = useMemo(() => getUserTheme(activeUser), [activeUser]);
   const isPapa = theme.isPapa;
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme.themeAttr);
+  }, [theme.themeAttr]);
 
   const runSync = useCallback(() => {
     if (!config.scriptUrl) {
@@ -103,12 +106,12 @@ export default function App() {
     setPendingCount(result.pendingCount);
     setSyncStatus(result.synced ? 'synced' : 'offline');
 
-    const resumenLectura = payload.glucosa
-      ? `${payload.sistolica}/${payload.diastolica} · ${payload.glucosa} mg/dL`
-      : `${payload.sistolica}/${payload.diastolica}`;
+    const lecturaTexto = payload.glucosa
+      ? `${payload.sistolica}/${payload.diastolica}, glucosa ${payload.glucosa} mg/dL`
+      : `${payload.sistolica}/${payload.diastolica} mmHg`;
 
-    const sufijoOffline = result.synced ? '' : ' (guardado local, subirá al haber señal)';
-    showToast(`¡Guardado para ${activeUser}! (${resumenLectura})${sufijoOffline}`, payload.id);
+    const sufijoOffline = result.synced ? '' : ' — guardado en el teléfono, subirá sin aviso cuando haya red';
+    showToast(`Guardado para ${activeUser}: ${lecturaTexto}${sufijoOffline}`, payload.id);
 
     if (evaluation.alert) {
       setAlertModal({ record: recordWithUser, evaluation });
@@ -121,41 +124,34 @@ export default function App() {
     setRecords(result.records);
     setPendingCount(result.pendingCount);
     setAlertModal(null);
-    showToast('Toma borrada. Puedes volver a anotarla.');
+    showToast('Toma borrada.');
   };
 
   return (
-    <div className={`min-h-screen transition-colors duration-300 font-sans ${theme.pageBg}`}>
+    <div className={`min-h-screen transition-opacity duration-150 ${theme.pageBg}`}>
       <div className="max-w-md mx-auto px-4 pt-4">
-        {/* ENCABEZADO HERO */}
-        <header
-          className={`relative overflow-hidden mb-4 p-5 transition-all duration-300 ${theme.heroSurface}`}
-        >
-          {isPapa ? <ModernTechHeaderArt /> : <BotanicalHeaderArt />}
-
-          <div className="relative z-10 flex items-start justify-between gap-2 mb-4">
-            <div className="flex items-center gap-3">
-              <div className={`p-2.5 rounded-2xl backdrop-blur-xs border ${theme.heroIconBox}`}>
+        <header className={`mb-4 p-4 transition-colors duration-150 ${theme.heroSurface}`}>
+          <div className="flex items-start justify-between gap-2 mb-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`p-2.5 rounded-xl border shrink-0 ${theme.heroIconBox}`}>
                 {isPapa ? (
-                  <Activity className="w-6 h-6" aria-hidden="true" />
+                  <Activity className="w-5 h-5" aria-hidden="true" />
                 ) : (
-                  <Sprout className="w-6 h-6" aria-hidden="true" />
+                  <Sprout className="w-5 h-5" aria-hidden="true" />
                 )}
               </div>
-              <div>
-                <h1 className={`text-2xl tracking-tight leading-none text-white ${theme.heroTitle}`}>
+              <div className="min-w-0">
+                <h1 className={`text-2xl leading-tight text-white font-editorial ${theme.heroTitle}`}>
                   Hola, {activeUser}
                 </h1>
-                <p className="text-xs font-medium text-white/85 mt-1">{theme.heroSubtitle}</p>
+                <p className="text-xs text-white/80 mt-0.5">{theme.heroSubtitle}</p>
               </div>
             </div>
 
-            {/* Indicador de estado de red y cola offline */}
             <button
               type="button"
               onClick={runSync}
-              title="Tocar para sincronizar"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white/95 border border-white/20 shrink-0"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 shrink-0"
               aria-live="polite"
             >
               {syncStatus === 'syncing' ? (
@@ -171,19 +167,16 @@ export default function App() {
               ) : (
                 <>
                   <CloudOff className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
-                  <span>
-                    {pendingCount > 0 ? `Sin red (${pendingCount})` : 'Sin red'}
-                  </span>
+                  <span>{pendingCount > 0 ? `Sin red (${pendingCount})` : 'Sin red'}</span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Selector Mamá / Papá */}
           <div
             role="group"
             aria-label="Seleccionar perfil"
-            className="relative z-10 grid grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/30 shadow-inner"
+            className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-black/20"
           >
             {['Mamá', 'Papá'].map((person) => {
               const isSelected = activeUser === person;
@@ -194,12 +187,10 @@ export default function App() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => handleSelectUser(person)}
-                  className={`min-h-[48px] py-2.5 rounded-xl font-extrabold text-base transition-all flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                  className={`min-h-[48px] py-2.5 px-3 rounded-lg font-bold text-base flex items-center justify-center gap-2 transition-colors duration-150 ${
                     isSelected
-                      ? person === 'Mamá'
-                        ? 'bg-amber-600 text-white shadow-md ring-2 ring-white/85'
-                        : 'bg-amber-400 text-zinc-950 shadow-md ring-2 ring-white/85'
-                      : 'bg-white/10 text-white hover:bg-white/20 border border-white/20'
+                      ? 'bg-amber-500 text-zinc-950 shadow-xs'
+                      : 'bg-white/10 text-white hover:bg-white/15'
                   }`}
                 >
                   <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -214,11 +205,11 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className={`mb-4 p-3.5 rounded-2xl text-white font-bold flex items-center justify-between gap-2 shadow-lg ${
-              isPapa ? 'bg-[#2B323C]' : 'bg-[#2E5A44]'
+            className={`mb-4 p-3.5 rounded-2xl text-white font-semibold flex items-center justify-between gap-2 shadow-sm ${
+              isPapa ? 'bg-[#1e293b]' : 'bg-[#1f4d3a]'
             }`}
           >
-            <span className="flex items-center gap-2 text-sm sm:text-base">
+            <span className="flex items-center gap-2 text-sm leading-snug">
               <Check className="w-5 h-5 shrink-0" aria-hidden="true" />
               {toast}
             </span>
@@ -226,7 +217,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleUndoLast}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold flex items-center gap-1 shrink-0"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 shrink-0"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 Corregir
@@ -251,12 +242,11 @@ export default function App() {
         )}
       </div>
 
-      {/* BARRA DE NAVEGACIÓN INFERIOR */}
       <nav
         aria-label="Navegación principal"
-        className={`fixed bottom-0 inset-x-0 z-30 backdrop-blur-md px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(0,0,0,0.06)] ${theme.navSurface}`}
+        className={`fixed bottom-0 inset-x-0 z-30 px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.05)] ${theme.navSurface}`}
       >
-        <div className="max-w-md mx-auto grid grid-cols-3 gap-2.5">
+        <div className="max-w-md mx-auto grid grid-cols-3 gap-2">
           {[
             { id: 'register', label: 'Registrar', icon: PlusCircle },
             { id: 'calendar', label: 'Calendario', icon: CalendarDays },
@@ -270,7 +260,7 @@ export default function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => handleSelectTab(item.id)}
-                className={`min-h-[48px] py-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 font-extrabold text-xs sm:text-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                className={`min-h-[48px] py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 font-bold text-xs sm:text-sm transition-colors duration-150 ${
                   active ? theme.navActive : theme.navInactive
                 }`}
               >
