@@ -203,6 +203,7 @@ export default function SummaryView({
   onDeleteRecord
 }) {
   const [range, setRange] = useState('7');
+  const [editMode, setEditMode] = useState(false);
   const theme = useMemo(() => getUserTheme(activeUser), [activeUser]);
   const isPapa = theme.isPapa;
 
@@ -815,19 +816,35 @@ export default function SummaryView({
             )}
           </section>
 
-          {/* BLOQUE 4: HISTORIAL CON EDICIÓN Y BORRADO */}
+          {/* BLOQUE 4: HISTORIAL */}
           <section className="space-y-2.5">
-            <h2 className="text-sm font-bold text-zinc-700 px-1">
-              Historial de tomas ({normalizedRecords.length})
-            </h2>
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-bold text-zinc-700">
+                Historial de tomas ({normalizedRecords.length})
+              </h2>
+              <button
+                type="button"
+                aria-pressed={editMode}
+                onClick={() => setEditMode((prev) => !prev)}
+                className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors ${
+                  editMode
+                    ? 'bg-zinc-900 text-white border-zinc-900'
+                    : 'bg-white/80 hover:bg-white text-zinc-800 border-zinc-300'
+                }`}
+              >
+                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                {editMode ? 'Listo' : 'Editar / Borrar'}
+              </button>
+            </div>
+
             {normalizedRecords.slice(0, range === 'all' ? 50 : 25).map((r) => {
               const needsAttention = isRecordAttentionNeeded(r, config);
               return (
                 <div
                   key={r.id}
-                  className={`history-card ${theme.cardSurface} p-4 space-y-3 ${
-                    needsAttention ? 'border-l-4 border-l-rose-600' : ''
-                  }`}
+                  className={`history-card ${theme.cardSurface} p-4 ${
+                    editMode ? 'space-y-3' : ''
+                  } ${needsAttention ? 'border-l-4 border-l-rose-600' : ''}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-0.5 min-w-0">
@@ -859,24 +876,26 @@ export default function SummaryView({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200/80">
-                    <button
-                      type="button"
-                      onClick={() => onEditRecord && onEditRecord(r)}
-                      className="min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Pencil className="w-4 h-4" aria-hidden="true" />
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => confirmAndDelete(r)}
-                      className="min-h-[44px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      Eliminar
-                    </button>
-                  </div>
+                  {editMode && (
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200/80">
+                      <button
+                        type="button"
+                        onClick={() => onEditRecord && onEditRecord(r)}
+                        className="min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Pencil className="w-4 h-4" aria-hidden="true" />
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => confirmAndDelete(r)}
+                        className="min-h-[44px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        Eliminar
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
