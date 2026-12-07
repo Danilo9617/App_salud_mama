@@ -10,16 +10,18 @@ import {
   Sun,
   Moon,
   Smile,
-  FileText
+  FileText,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import {
   normalizeLocalDay,
   formatDayLabel,
   diffDaysFromToday,
-  evaluateGlucose
+  evaluateGlucose,
+  isRecordAttentionNeeded
 } from '../utils/healthUtils';
 import { getUserTheme } from '../utils/themeConfig';
-import { LeafCornerBadge } from './ThemeDecorations';
 
 function formatMoodDisplay(animo, isPapa) {
   if (!animo) return '';
@@ -83,13 +85,13 @@ function GlucoseChart({ points, theme }) {
     <div className={`p-3 border ${theme.chartBox}`}>
       <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 px-1">
         <span
-          className={`text-xs font-bold uppercase tracking-wider ${
-            theme.isPapa ? 'text-amber-900' : 'text-[#2E5A44]'
+          className={`text-xs font-bold ${
+            theme.isPapa ? 'text-amber-900' : 'text-[#1f4d3a]'
           }`}
         >
-          Evolución (mg/dL)
+          Evolución de glucosa (mg/dL)
         </span>
-        <div className="flex items-center gap-2.5 text-[11px] font-semibold text-zinc-600">
+        <div className="flex items-center gap-2.5 text-xs font-medium text-zinc-600">
           <span className="inline-flex items-center gap-1">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
@@ -106,7 +108,7 @@ function GlucoseChart({ points, theme }) {
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" />
-            Alta/Baja
+            Fuera de meta
           </span>
         </div>
       </div>
@@ -119,7 +121,7 @@ function GlucoseChart({ points, theme }) {
       >
         <defs>
           <linearGradient id="glucoseFillWarm" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
+            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.2" />
             <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
           </linearGradient>
         </defs>
@@ -171,7 +173,7 @@ function GlucoseChart({ points, theme }) {
                 x={c.x.toFixed(1)}
                 y={(c.y - 10).toFixed(1)}
                 textAnchor="middle"
-                className={`font-extrabold text-[11px] ${
+                className={`font-bold text-xs ${
                   c.isOutOfRange ? 'fill-rose-700' : 'fill-zinc-800'
                 }`}
               >
@@ -181,7 +183,7 @@ function GlucoseChart({ points, theme }) {
                 x={c.x.toFixed(1)}
                 y={height - 8}
                 textAnchor="middle"
-                className="fill-zinc-600 font-semibold text-[11px] capitalize"
+                className="fill-zinc-600 font-medium text-xs capitalize"
               >
                 {c.label}
               </text>
@@ -193,7 +195,13 @@ function GlucoseChart({ points, theme }) {
   );
 }
 
-export default function SummaryView({ records = [], config, activeUser = 'Mamá' }) {
+export default function SummaryView({
+  records = [],
+  config,
+  activeUser = 'Mamá',
+  onEditRecord,
+  onDeleteRecord
+}) {
   const [range, setRange] = useState('7');
   const theme = useMemo(() => getUserTheme(activeUser), [activeUser]);
   const isPapa = theme.isPapa;
@@ -253,19 +261,19 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
         key: 'Mañana',
         label: 'Mañana',
         icon: Sunrise,
-        accent: 'text-amber-800 bg-amber-50 border-amber-200/80'
+        accent: 'text-amber-900 bg-amber-50 border-amber-200'
       },
       {
         key: 'Tarde',
         label: 'Tarde',
         icon: Sun,
-        accent: 'text-orange-800 bg-orange-50 border-orange-200/80'
+        accent: 'text-orange-900 bg-orange-50 border-orange-200'
       },
       {
         key: 'Noche',
         label: 'Noche',
         icon: Moon,
-        accent: 'text-zinc-800 bg-zinc-100 border-zinc-300/80'
+        accent: 'text-zinc-800 bg-zinc-100 border-zinc-300'
       }
     ];
 
@@ -317,19 +325,19 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
         id: 'Bien',
         label: 'Se sintió bien',
         emoji: '😊',
-        barColor: isPapa ? 'bg-[#232931]' : 'bg-[#2E5A44]'
+        barColor: isPapa ? 'bg-[#1e293b]' : 'bg-[#1f4d3a]'
       },
       {
         id: 'Cansada',
         label: isPapa ? 'Cansado / flojo' : 'Cansada / floja',
         emoji: '😔',
-        barColor: 'bg-amber-500'
+        barColor: 'bg-amber-600'
       },
       {
         id: 'Dolor',
         label: 'Con dolor / cabeza',
         emoji: '🤕',
-        barColor: 'bg-[#D97736]'
+        barColor: 'bg-[#b85224]'
       },
       {
         id: 'Mareada',
@@ -412,7 +420,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
           .header p { margin: 4px 0 0; font-size: 13px; color: #64748b; }
           .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
           .card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; background: #f8fafc; }
-          .card .label { font-size: 11px; text-transform: uppercase; font-weight: 700; color: #64748b; }
+          .card .label { font-size: 11px; font-weight: 700; color: #64748b; }
           .card .value { font-size: 20px; font-weight: 800; color: #0f172a; margin-top: 4px; }
           table { width: 100%; border-collapse: collapse; font-size: 12px; }
           th { background: ${accentColor}; color: white; text-align: left; padding: 8px 10px; font-weight: 700; }
@@ -479,14 +487,24 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
     printWindow.document.close();
   };
 
+  const confirmAndDelete = (record) => {
+    if (!onDeleteRecord) return;
+    const confirmed = window.confirm(
+      `¿Seguro que quieres borrar la toma de ${record.sistolica}/${record.diastolica} (${record.hora})?`
+    );
+    if (confirmed) {
+      onDeleteRecord(record.id);
+    }
+  };
+
   if (!allNormalized.length) {
     return (
       <div className={`${theme.cardSurface} p-6 text-center mt-2`}>
-        <p className="text-lg font-extrabold text-zinc-700">
+        <p className="text-lg font-bold text-zinc-800">
           Aún no hay registros para {activeUser}
         </p>
-        <p className="text-zinc-600 mt-1 text-base">
-          Cuando anote su primera toma en &ldquo;Registrar&rdquo;, aquí aparecerá su resumen.
+        <p className="text-zinc-600 mt-1 text-sm">
+          Cuando anote la primera toma en Registrar, aquí aparecerá el resumen.
         </p>
       </div>
     );
@@ -494,13 +512,13 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
   return (
     <div className="space-y-4 pb-32">
-      {/* BARRA DE PERIODO (7 / 30 / TODAS) + SACAR PDF */}
+      {/* PERIODO + SACAR PDF */}
       <div className={`${theme.cardSurface} p-3.5 space-y-3`}>
         <div
           role="group"
           aria-label="Filtrar periodo de tiempo"
-          className={`grid grid-cols-3 gap-1.5 p-1 rounded-2xl ${
-            isPapa ? 'bg-zinc-100' : 'bg-[#EFE9DC]'
+          className={`grid grid-cols-3 gap-1.5 p-1 rounded-xl ${
+            isPapa ? 'bg-zinc-100' : 'bg-[#e5dcc8]'
           }`}
         >
           {[
@@ -515,7 +533,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRange(opt.id)}
-                className={`min-h-[44px] py-2 rounded-xl text-sm font-extrabold transition-all ${
+                className={`min-h-[44px] py-2 rounded-lg text-sm font-bold transition-colors ${
                   active ? theme.navActive : 'text-zinc-700 hover:text-zinc-950'
                 }`}
               >
@@ -527,8 +545,8 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
         <div className="flex items-center justify-between px-1 gap-2">
           <div>
-            <p className="text-xs font-bold text-zinc-500">{rangeLabel}</p>
-            <p className="text-sm font-extrabold text-zinc-800">
+            <p className="text-xs font-medium text-zinc-600">{rangeLabel}</p>
+            <p className="text-sm font-bold text-zinc-900">
               {normalizedRecords.length}{' '}
               {normalizedRecords.length === 1 ? 'toma en este periodo' : 'tomas en este periodo'}
             </p>
@@ -536,11 +554,7 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
           <button
             type="button"
             onClick={handleExportPDF}
-            className={`min-h-[44px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white flex items-center gap-2 shadow-sm active:scale-95 transition ${
-              isPapa
-                ? 'bg-[#D97706] hover:bg-[#B45309]'
-                : 'bg-[#D97736] hover:bg-[#C26527]'
-            }`}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl font-bold text-sm text-white bg-[#b45309] hover:bg-[#92400e] flex items-center gap-2 transition-colors"
           >
             <FileText className="w-4 h-4" aria-hidden="true" />
             Sacar PDF
@@ -550,82 +564,52 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
       {!normalizedRecords.length ? (
         <div className={`${theme.cardSurface} p-6 text-center`}>
-          <p className="text-base font-bold text-zinc-700">
-            No hay tomas registradas en los {rangeLabel.toLowerCase()}.
+          <p className="text-base font-bold text-zinc-800">
+            No hay tomas registradas en {rangeLabel.toLowerCase()}.
           </p>
           <button
             type="button"
             onClick={() => setRange('all')}
-            className="mt-3 min-h-[44px] px-4 py-2 rounded-xl text-sm font-extrabold underline text-zinc-800"
+            className="mt-3 min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold underline text-zinc-900"
           >
-            Ver todas las tomas históricas ({allNormalized.length})
+            Ver todas las tomas ({allNormalized.length})
           </button>
         </div>
       ) : (
         <>
           {/* BLOQUE 1: TENSIÓN ARTERIAL */}
           <section className={`${theme.cardSurface} p-5 space-y-4`}>
-            <div className="flex items-center justify-between">
-              <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
-                <div
-                  className={`p-1.5 rounded-xl ${
-                    isPapa ? 'bg-amber-50 text-amber-700' : 'bg-[#E8F1EC] text-[#2E5A44]'
-                  }`}
-                >
-                  <HeartPulse className="w-5 h-5" aria-hidden="true" />
-                </div>
-                Tensión de {activeUser}
-              </h2>
-              {!isPapa && <LeafCornerBadge />}
-            </div>
+            <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
+              <HeartPulse className="w-5 h-5 shrink-0" aria-hidden="true" />
+              Tensión de {activeUser}
+            </h2>
 
             <div className="grid grid-cols-2 gap-3">
-              <div
-                className={`rounded-2xl p-3.5 border ${
-                  isPapa
-                    ? 'bg-gradient-to-br from-zinc-100/90 to-amber-50/40 border-zinc-200'
-                    : 'bg-[#F4EAD8]/70 border-[#E4CFAF]'
-                }`}
-              >
-                <p className="text-xs font-bold uppercase text-zinc-600">
+              <div className="rounded-2xl p-3.5 border border-zinc-200 bg-zinc-50">
+                <p className="text-xs font-semibold text-zinc-600">
                   Promedio ({range === 'all' ? 'total' : `${range}d`})
                 </p>
-                <p
-                  className={`text-2xl font-black mt-1 ${
-                    isPapa ? 'text-zinc-900' : 'text-[#234234]'
-                  }`}
-                >
+                <p className="text-2xl font-bold mt-1 text-zinc-900">
                   {bpStats.avgSys}/{bpStats.avgDia}
                 </p>
-                <p className="text-xs font-semibold text-zinc-600 mt-0.5">
-                  mmHg · {bpStats.total} tomas
+                <p className="text-xs text-zinc-600 mt-0.5">
+                  mmHg, {bpStats.total} tomas
                 </p>
               </div>
 
-              <div
-                className={`rounded-2xl p-3.5 border ${
-                  isPapa
-                    ? 'bg-emerald-50/70 border-emerald-200/70'
-                    : 'bg-[#EBF3EE]/80 border-[#C6DEC9]'
-                }`}
-              >
-                <p className="text-xs font-bold uppercase text-zinc-600">En meta</p>
-                <p
-                  className={`text-2xl font-black mt-1 ${
-                    isPapa ? 'text-emerald-800' : 'text-[#2E5A44]'
-                  }`}
-                >
+              <div className="rounded-2xl p-3.5 border border-emerald-200 bg-emerald-50/70">
+                <p className="text-xs font-semibold text-zinc-700">En meta</p>
+                <p className="text-2xl font-bold mt-1 text-emerald-900">
                   {bpStats.controlledPct}%
                 </p>
-                <p className="text-xs font-semibold text-zinc-600 mt-0.5">
-                  ≤ {config?.targetSys || 139}/{config?.targetDia || 89}
+                <p className="text-xs text-zinc-600 mt-0.5">
+                  Hasta {config?.targetSys || 139}/{config?.targetDia || 89}
                 </p>
               </div>
             </div>
 
-            {/* Promedio según momento del día */}
             <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-600 mb-2">
+              <h3 className="text-xs font-bold text-zinc-600 mb-2">
                 Promedio según momento del día
               </h3>
               <div className="grid grid-cols-3 gap-2">
@@ -634,14 +618,10 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                   return (
                     <div
                       key={sh.key}
-                      className={`rounded-2xl p-3 border text-center flex flex-col items-center justify-between ${
-                        isPapa
-                          ? 'border-zinc-200/80 bg-zinc-50/70'
-                          : 'border-[#E6DEC8] bg-[#F7F3EA]/70'
-                      }`}
+                      className="rounded-xl p-3 border border-zinc-200 bg-zinc-50/70 text-center flex flex-col items-center justify-between"
                     >
                       <span
-                        className={`inline-flex items-center gap-1 text-xs font-extrabold px-2 py-0.5 rounded-lg border ${sh.accent}`}
+                        className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-lg border ${sh.accent}`}
                       >
                         <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                         {sh.label}
@@ -649,15 +629,15 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
                       {sh.count > 0 ? (
                         <>
-                          <p className="text-base font-black text-zinc-800 mt-2">
+                          <p className="text-base font-bold text-zinc-900 mt-2">
                             {sh.avgSys}/{sh.avgDia}
                           </p>
-                          <p className="text-xs font-semibold text-zinc-500">
+                          <p className="text-xs text-zinc-600">
                             {sh.count} {sh.count === 1 ? 'toma' : 'tomas'}
                           </p>
                         </>
                       ) : (
-                        <p className="text-xs font-semibold text-zinc-500 my-2.5">Sin tomas</p>
+                        <p className="text-xs text-zinc-500 my-2.5">Sin tomas</p>
                       )}
                     </div>
                   );
@@ -665,19 +645,12 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
               </div>
             </div>
 
-            {/* Promedio por día */}
             <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-600 mb-2 flex items-center gap-1.5">
+              <h3 className="text-xs font-bold text-zinc-600 mb-2 flex items-center gap-1.5">
                 <CalendarDays className="w-4 h-4" aria-hidden="true" />
                 Promedio por día ({dailyGroups.length} {dailyGroups.length === 1 ? 'día' : 'días'})
               </h3>
-              <div
-                className={`divide-y rounded-2xl border overflow-hidden ${
-                  isPapa
-                    ? 'divide-zinc-100 border-zinc-200'
-                    : 'divide-[#EFE9DC] border-[#E2D9C5]'
-                }`}
-              >
+              <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 overflow-hidden bg-white">
                 {dailyGroups.slice(0, range === '7' ? 7 : 15).map((day) => {
                   const isHigh =
                     day.avgSys > (config?.targetSys || 139) ||
@@ -685,36 +658,26 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                   return (
                     <div
                       key={day.dayKey}
-                      className="flex items-center justify-between px-3.5 py-2.5 bg-white"
+                      className="flex items-center justify-between px-3.5 py-2.5"
                     >
                       <div>
-                        <span className="font-bold text-zinc-800 capitalize">{day.label}</span>
+                        <span className="font-semibold text-zinc-800 capitalize">{day.label}</span>
                         {day.count > 1 && (
-                          <span
-                            className={`ml-2 text-xs font-bold px-2 py-0.5 rounded-full ${
-                              isPapa
-                                ? 'bg-amber-100/80 text-amber-900'
-                                : 'bg-[#F4EAD8] text-[#8C4A1C]'
-                            }`}
-                          >
+                          <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
                             {day.count} tomas
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
                         <span
-                          className={`font-black text-base ${
-                            isHigh
-                              ? 'text-amber-700'
-                              : isPapa
-                              ? 'text-zinc-900'
-                              : 'text-[#234234]'
+                          className={`font-bold text-base ${
+                            isHigh ? 'text-rose-700' : 'text-zinc-900'
                           }`}
                         >
                           {day.avgSys}/{day.avgDia}
                         </span>
                         {isHigh ? (
-                          <AlertTriangle className="w-4 h-4 text-amber-600" aria-hidden="true" />
+                          <AlertTriangle className="w-4 h-4 text-rose-600" aria-hidden="true" />
                         ) : (
                           <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
                         )}
@@ -731,12 +694,10 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
             <section className={`${theme.cardSurface} p-5 space-y-4`}>
               <div className="flex items-center justify-between">
                 <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
-                  <div className="p-1.5 rounded-xl bg-amber-50 text-amber-700">
-                    <Smile className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  ¿Cómo se ha sentido?
+                  <Smile className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  Estado de ánimo
                 </h2>
-                <span className="text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-xl">
+                <span className="text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 px-2.5 py-1 rounded-xl">
                   {moodStats.wellPct}% bien
                 </span>
               </div>
@@ -745,19 +706,19 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                 {moodStats.breakdown.map((m) => (
                   <div key={m.id} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-bold text-zinc-700 flex items-center gap-2">
+                      <span className="font-semibold text-zinc-800 flex items-center gap-2">
                         <span className="text-base" aria-hidden="true">
                           {m.emoji}
                         </span>
                         <span>{m.label}</span>
                       </span>
-                      <span className="font-extrabold text-zinc-600 text-xs">
+                      <span className="font-bold text-zinc-600 text-xs">
                         {m.count} ({m.pct}%)
                       </span>
                     </div>
                     <div className="w-full h-2.5 bg-zinc-100 rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${m.barColor}`}
+                        className={`h-full rounded-full ${m.barColor}`}
                         style={{ width: `${m.pct}%` }}
                       />
                     </div>
@@ -767,48 +728,32 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
             </section>
           )}
 
-          {/* BLOQUE 3: AZÚCAR */}
+          {/* BLOQUE 3: GLUCOSA */}
           <section className={`${theme.cardSurface} p-5 space-y-4`}>
             <div className="flex items-center justify-between">
               <h2 className={`text-lg flex items-center gap-2 ${theme.sectionTitle}`}>
-                <div
-                  className={`p-1.5 rounded-xl ${
-                    isPapa ? 'bg-amber-50 text-amber-700' : 'bg-[#E8F1EC] text-[#2E5A44]'
-                  }`}
-                >
-                  <Droplets className="w-5 h-5" aria-hidden="true" />
-                </div>
+                <Droplets className="w-5 h-5 shrink-0" aria-hidden="true" />
                 Azúcar (Glucosa)
               </h2>
               {glucoseStats && (
-                <span className="text-xs font-bold bg-zinc-100 text-zinc-700 px-2.5 py-1 rounded-xl">
+                <span className="text-xs font-semibold bg-zinc-100 text-zinc-700 px-2.5 py-1 rounded-xl">
                   {glucoseStats.total} {glucoseStats.total === 1 ? 'toma' : 'tomas'}
                 </span>
               )}
             </div>
 
             {!glucoseStats ? (
-              <p className="text-sm text-zinc-600 bg-zinc-50 p-4 rounded-2xl border border-zinc-200/80">
+              <p className="text-sm text-zinc-600 bg-zinc-50 p-4 rounded-xl border border-zinc-200">
                 No hay mediciones de glucosa en este periodo para {activeUser}.
               </p>
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <div
-                    className={`rounded-2xl p-3.5 border ${
-                      isPapa
-                        ? 'bg-gradient-to-br from-zinc-100/90 to-amber-50/40 border-zinc-200'
-                        : 'bg-[#F4EAD8]/60 border-[#E4CFAF]'
-                    }`}
-                  >
-                    <p className="text-xs font-bold uppercase text-zinc-600">Última toma</p>
-                    <p
-                      className={`text-2xl font-black mt-1 ${
-                        isPapa ? 'text-zinc-950' : 'text-[#234234]'
-                      }`}
-                    >
+                  <div className="rounded-2xl p-3.5 border border-zinc-200 bg-zinc-50">
+                    <p className="text-xs font-semibold text-zinc-600">Última toma</p>
+                    <p className="text-2xl font-bold mt-1 text-zinc-900">
                       {glucoseStats.latest.glucosa}{' '}
-                      <span className="text-xs font-bold text-zinc-600">mg/dL</span>
+                      <span className="text-xs font-semibold text-zinc-600">mg/dL</span>
                     </p>
                     {glucoseStats.status && (
                       <span
@@ -819,19 +764,13 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
                     )}
                   </div>
 
-                  <div
-                    className={`rounded-2xl p-3.5 border ${
-                      isPapa
-                        ? 'bg-zinc-50/80 border-zinc-200/80'
-                        : 'bg-white border-[#E2D9C5]'
-                    }`}
-                  >
-                    <p className="text-xs font-bold uppercase text-zinc-600">Promedio azúcar</p>
-                    <p className="text-2xl font-black text-zinc-800 mt-1">
+                  <div className="rounded-2xl p-3.5 border border-zinc-200 bg-white">
+                    <p className="text-xs font-semibold text-zinc-600">Promedio azúcar</p>
+                    <p className="text-2xl font-bold text-zinc-900 mt-1">
                       {glucoseStats.avg}{' '}
-                      <span className="text-xs font-bold text-zinc-600">mg/dL</span>
+                      <span className="text-xs font-semibold text-zinc-600">mg/dL</span>
                     </p>
-                    <p className="text-xs font-semibold text-zinc-600 mt-1 flex items-center gap-1">
+                    <p className="text-xs text-zinc-600 mt-1 flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                       {glucoseStats.daysSince === 0
                         ? 'Medida hoy'
@@ -844,88 +783,103 @@ export default function SummaryView({ records = [], config, activeUser = 'Mamá'
 
                 <GlucoseChart points={glucoseStats.recent} theme={theme} />
 
-                <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-600 mb-2">
-                    Mediciones de azúcar en este periodo
-                  </h3>
-                  <div
-                    className={`divide-y rounded-2xl border overflow-hidden ${
-                      isPapa
-                        ? 'divide-zinc-100 border-zinc-200'
-                        : 'divide-[#EFE9DC] border-[#E2D9C5]'
-                    }`}
-                  >
-                    {glucoseStats.recent.map((item) => {
-                      const st = evaluateGlucose(Number(item.glucosa), item.condicionGlucosa);
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between px-3.5 py-2.5 bg-white"
-                        >
-                          <div>
-                            <p className="font-bold text-zinc-800 text-sm capitalize">
-                              {formatDayLabel(item.dayKey)}
-                              {item.hora ? ` · ${item.hora}` : ''}
-                            </p>
-                            <p className="text-xs text-zinc-600">
-                              {item.condicionGlucosa || 'Sin especificar momento'}
-                            </p>
-                          </div>
-                          {st && (
-                            <span
-                              className={`font-extrabold text-sm px-2.5 py-1 rounded-xl border ${st.badgeColor}`}
-                            >
-                              {item.glucosa} mg/dL
-                            </span>
-                          )}
+                <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 overflow-hidden bg-white">
+                  {glucoseStats.recent.map((item) => {
+                    const st = evaluateGlucose(Number(item.glucosa), item.condicionGlucosa);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between px-3.5 py-2.5"
+                      >
+                        <div>
+                          <p className="font-semibold text-zinc-800 text-sm capitalize">
+                            {formatDayLabel(item.dayKey)}
+                            {item.hora ? `, ${item.hora}` : ''}
+                          </p>
+                          <p className="text-xs text-zinc-600">
+                            {item.condicionGlucosa || 'Sin especificar momento'}
+                          </p>
                         </div>
-                      );
-                    })}
-                  </div>
+                        {st && (
+                          <span
+                            className={`font-bold text-sm px-2.5 py-1 rounded-xl border ${st.badgeColor}`}
+                          >
+                            {item.glucosa} mg/dL
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             )}
           </section>
 
-          {/* BLOQUE 4: HISTORIAL */}
+          {/* BLOQUE 4: HISTORIAL CON EDICIÓN Y BORRADO */}
           <section className="space-y-2.5">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-zinc-600 px-1">
+            <h2 className="text-sm font-bold text-zinc-700 px-1">
               Historial de tomas ({normalizedRecords.length})
             </h2>
-            {normalizedRecords.slice(0, range === 'all' ? 50 : 25).map((r) => (
-              <div
-                key={r.id}
-                className={`history-card ${theme.cardSurface} p-4 flex items-center justify-between gap-3`}
-              >
-                <div className="space-y-0.5">
-                  <p className="font-bold text-zinc-800 text-sm capitalize">
-                    {formatDayLabel(r.dayKey)} · {r.hora} ({r.jornada})
-                  </p>
-                  <p className="text-xs text-zinc-600">
-                    Ánimo: {formatMoodDisplay(r.animo, isPapa)}
-                    {r.pulso ? ` · Pulso: ${r.pulso}` : ''}
-                    {r.glucosa ? ` · Azúcar: ${r.glucosa} mg/dL` : ''}
-                  </p>
-                  {r.motivoAlerta && (
-                    <p className="text-xs font-bold text-rose-700 pt-0.5">
-                      Motivo: {r.motivoAlerta}
-                    </p>
-                  )}
+            {normalizedRecords.slice(0, range === 'all' ? 50 : 25).map((r) => {
+              const needsAttention = isRecordAttentionNeeded(r, config);
+              return (
+                <div
+                  key={r.id}
+                  className={`history-card ${theme.cardSurface} p-4 space-y-3 ${
+                    needsAttention ? 'border-l-4 border-l-rose-600' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="font-bold text-zinc-900 text-sm capitalize">
+                        {formatDayLabel(r.dayKey)}, {r.hora} ({r.jornada})
+                      </p>
+                      <p className="text-xs text-zinc-600">
+                        Ánimo: {formatMoodDisplay(r.animo, isPapa)}
+                        {r.pulso ? `, pulso ${r.pulso}` : ''}
+                        {r.glucosa ? `, azúcar ${r.glucosa} mg/dL` : ''}
+                      </p>
+                      {r.motivoAlerta && (
+                        <p className="text-xs font-bold text-rose-700 pt-0.5">
+                          Motivo: {r.motivoAlerta}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p
+                        className={`text-lg font-bold ${
+                          needsAttention ? 'text-rose-700' : 'text-zinc-900'
+                        }`}
+                      >
+                        {r.sistolica}/{r.diastolica}
+                      </p>
+                      <span className="text-xs font-semibold text-zinc-600">
+                        {r.estadoAlerta || 'Controlada'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200/80">
+                    <button
+                      type="button"
+                      onClick={() => onEditRecord && onEditRecord(r)}
+                      className="min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Pencil className="w-4 h-4" aria-hidden="true" />
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => confirmAndDelete(r)}
+                      className="min-h-[44px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      Eliminar
+                    </button>
+                  </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <p
-                    className={`text-lg font-black ${
-                      isPapa ? 'text-zinc-900' : 'text-[#234234]'
-                    }`}
-                  >
-                    {r.sistolica}/{r.diastolica}
-                  </p>
-                  <span className="text-xs font-bold text-zinc-600">
-                    {r.estadoAlerta || 'Controlada'}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </section>
         </>
       )}

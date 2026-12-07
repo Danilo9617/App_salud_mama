@@ -15,6 +15,7 @@ import RegisterForm from './components/RegisterForm';
 import SummaryView from './components/SummaryView';
 import CalendarView from './components/CalendarView';
 import AlertModal from './components/AlertModal';
+import EditRecordModal from './components/EditRecordModal';
 import { getUserTheme } from './utils/themeConfig';
 import {
   getConfig,
@@ -24,6 +25,7 @@ import {
   getPendingCount,
   syncFromSheets,
   saveRecord,
+  updateRecord,
   deleteRecord
 } from './services/sheetsApi';
 
@@ -37,6 +39,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [lastSavedId, setLastSavedId] = useState(null);
   const [alertModal, setAlertModal] = useState(null);
+  const [editingRecord, setEditingRecord] = useState(null);
   const toastTimer = useRef(null);
 
   const theme = useMemo(() => getUserTheme(activeUser), [activeUser]);
@@ -110,7 +113,9 @@ export default function App() {
       ? `${payload.sistolica}/${payload.diastolica}, glucosa ${payload.glucosa} mg/dL`
       : `${payload.sistolica}/${payload.diastolica} mmHg`;
 
-    const sufijoOffline = result.synced ? '' : ' — guardado en el teléfono, subirá sin aviso cuando haya red';
+    const sufijoOffline = result.synced
+      ? ''
+      : ' — guardado en el teléfono, subirá sin aviso cuando haya red';
     showToast(`Guardado para ${activeUser}: ${lecturaTexto}${sufijoOffline}`, payload.id);
 
     if (evaluation.alert) {
@@ -118,13 +123,31 @@ export default function App() {
     }
   };
 
-  const handleUndoLast = async () => {
-    if (!lastSavedId) return;
-    const result = await deleteRecord(lastSavedId, config.scriptUrl);
+  const handleUpdateRecord = async (updatedRecord) => {
+    const result = await updateRecord(updatedRecord, config.scriptUrl);
     setRecords(result.records);
     setPendingCount(result.pendingCount);
+    setSyncStatus(result.synced ? 'synced' : 'offline');
+    setEditingRecord(null);
+
+    const sufijoOffline = result.synced ? '' : ' — pendiente de subir a la hoja';
+    showToast(`Registro actualizado para ${updatedRecord.usuario}${sufijoOffline}.`);
+  };
+
+  const handleDeleteRecord = async (id) => {
+    const result = await deleteRecord(id, config.scriptUrl);
+    setRecords(result.records);
+    setPendingCount(result.pendingCount);
+    if (String(lastSavedId) === String(id)) {
+      setLastSavedId(null);
+    }
+    showToast('Registro eliminado.');
+  };
+
+  const handleUndoLast = async () => {
+    if (!lastSavedId) return;
+    await handleDeleteRecord(lastSavedId);
     setAlertModal(null);
-    showToast('Toma borrada.');
   };
 
   return (
@@ -238,7 +261,13 @@ export default function App() {
           <CalendarView records={userRecords} config={config} activeUser={activeUser} />
         )}
         {tab === 'summary' && (
-          <SummaryView records={userRecords} config={config} activeUser={activeUser} />
+          <SummaryView
+            records={userRecords}
+            config={config}
+            activeUser={activeUser}
+            onEditRecord={setEditingRecord}
+            onDeleteRecord={handleDeleteRecord}
+          />
         )}
       </div>
 
@@ -276,6 +305,13 @@ export default function App() {
         alertData={alertModal}
         config={config}
         onClose={() => setAlertModal(null)}
+      />
+
+      <EditRecordModal
+        record={editingRecord}
+        config={config}
+        onSave={handleUpdateRecord}
+        onClose={() => setEditingRecord(null)}
       />
     </div>
   );

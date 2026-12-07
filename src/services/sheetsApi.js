@@ -101,11 +101,13 @@ export function getPendingCount() {
 
 function enqueueOutbox(op) {
   const queue = readStorageArray(OUTBOX_KEY);
+  const opId = String(op.id);
+
   if (op.type === 'delete') {
     const wasPendingCreate = queue.some(
-      (item) => item.type === 'create' && String(item.id) === String(op.id)
+      (item) => item.type === 'create' && String(item.id) === opId
     );
-    const filtered = queue.filter((item) => String(item.id) !== String(op.id));
+    const filtered = queue.filter((item) => String(item.id) !== opId);
     if (wasPendingCreate) {
       writeStorageArray(OUTBOX_KEY, filtered);
       return;
@@ -113,8 +115,29 @@ function enqueueOutbox(op) {
     writeStorageArray(OUTBOX_KEY, [...filtered, op]);
     return;
   }
+
+  if (op.type === 'update') {
+    const pendingCreate = queue.find(
+      (item) => item.type === 'create' && String(item.id) === opId
+    );
+    if (pendingCreate) {
+      const updatedQueue = queue.map((item) =>
+        item.type === 'create' && String(item.id) === opId
+          ? { ...item, payload: op.payload.record }
+          : item
+      );
+      writeStorageArray(OUTBOX_KEY, updatedQueue);
+      return;
+    }
+    const filtered = queue.filter(
+      (item) => !(item.type === 'update' && String(item.id) === opId)
+    );
+    writeStorageArray(OUTBOX_KEY, [...filtered, op]);
+    return;
+  }
+
   const withoutSameCreate = queue.filter(
-    (item) => !(item.type === 'create' && String(item.id) === String(op.id))
+    (item) => !(item.type === 'create' && String(item.id) === opId)
   );
   writeStorageArray(OUTBOX_KEY, [...withoutSameCreate, op]);
 }
@@ -186,16 +209,29 @@ export async function syncFromSheets(scriptUrl) {
         motivoAlerta: r.Motivo_Alerta || ''
       }));
 
-      const pendingCreates = readStorageArray(OUTBOX_KEY)
+      const queue = readStorageArray(OUTBOX_KEY);
+      const pendingDeletes = new Set(
+        queue.filter((op) => op.type === 'delete').map((op) => String(op.id))
+      );
+      const pendingUpdates = new Map(
+        queue
+          .filter((op) => op.type === 'update')
+          .map((op) => [String(op.id), op.payload.record])
+      );
+      const pendingCreates = queue
         .filter((op) => op.type === 'create')
         .map((op) => op.payload);
 
-      const merged = dedupeById([...normalized, ...pendingCreates]);
+      const remoteFiltered = normalized
+        .filter((r) => !pendingDeletes.has(String(r.id)))
+        .map((r) => pendingUpdates.get(String(r.id)) || r);
+
+      const merged = dedupeById([...remoteFiltered, ...pendingCreates]);
       writeStorageArray(STORAGE_KEY, merged);
 
       return {
         records: merged,
-        status: pendingCreates.length > 0 ? 'offline' : 'synced',
+        status: queue.length > 0 ? 'offline' : 'synced',
         pendingCount: getPendingCount()
       };
     }
@@ -226,6 +262,30 @@ export async function saveRecord(record, scriptUrl) {
   } catch (err) {
     console.warn('Guardado en cola offline por fallo de red:', err);
     enqueueOutbox({ type: 'create', id: record.id, payload: record });
+    return { records: updated, synced: false, pendingCount: getPendingCount() };
+  }
+}
+
+export async function updateRecord(updatedRecord, scriptUrl) {
+  const current = getLocalRecords();
+  const updated = dedupeById(
+    current.map((r) => (String(r.id) === String(updatedRecord.id) ? updatedRecord : r))
+  );
+  writeStorageArray(STORAGE_KEY, updated);
+
+  const updatePayload = { action: 'update', id: updatedRecord.id, record: updatedRecord };
+
+  if (!scriptUrl || !scriptUrl.startsWith('http') || !navigator.onLine) {
+    enqueueOutbox({ type: 'update', id: updatedRecord.id, payload: updatePayload });
+    return { records: updated, synced: false, pendingCount: getPendingCount() };
+  }
+
+  try {
+    await sendToSheets(scriptUrl, updatePayload);
+    return { records: updated, synced: true, pendingCount: getPendingCount() };
+  } catch (err) {
+    console.warn('Edición encolada por fallo de red:', err);
+    enqueueOutbox({ type: 'update', id: updatedRecord.id, payload: updatePayload });
     return { records: updated, synced: false, pendingCount: getPendingCount() };
   }
 }
